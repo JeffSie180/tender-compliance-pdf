@@ -99,7 +99,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf>
 ## 5. 產生並檢查
 
 ```bash
-uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<通用案名>_達標佐證.pdf" --deny "機關名,廠商名"
+uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/scripts/build.py 原廠文件/spec.json "<通用案名>_達標佐證.pdf" --deny "機關名,廠商名"
 ```
 
 預設產生內部複核版（含對照表與備註）。交給審查方時加 `--external`：只有紅框佐證頁，不含說明與備註。只想去掉對照表時加 `--no-cover`。內部版與對外版都產生，交付前先問使用者要哪一種。

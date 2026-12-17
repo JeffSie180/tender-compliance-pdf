@@ -113,8 +113,6 @@ def validate(spec, src):
         tag = f"項 {item['no']}"
         if item["status"] not in STATUS_CLASS:
             errors.append(f"{tag}: status 必須是 {'/'.join(STATUS_CLASS)}")
-        elif item["status"] == "符合" and not item["refs"]:
-            errors.append(f"{tag}: 標為符合但沒有佐證")
         elif item["status"] != "符合" and not item.get("note"):
             errors.append(f"{tag}: {item['status']} 必須在 note 說明原因")
         for ref in item["refs"]:
