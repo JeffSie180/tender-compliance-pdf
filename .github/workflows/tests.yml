@@ -27,6 +27,8 @@ jobs:
         run: .venv/bin/python -I tests/test_find.py
 
       - name: test_build
+        # shell: bash 會啟用 pipefail。否則 `| tee` 會吃掉測試的失敗狀態，測試失敗時這個步驟仍顯示成功
+        shell: bash
         run: |
           .venv/bin/python -I tests/test_build.py | tee test_build.log
           # 找不到字型時測試會整組略過並以 0 結束，這裡視為失敗，避免誤以為通過
