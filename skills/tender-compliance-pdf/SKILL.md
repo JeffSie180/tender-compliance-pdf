@@ -124,7 +124,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠�
 使用者要求修改時，到維護者的 repo 工作目錄操作：
 
 1. 先 `git pull --ff-only`。
-2. 修改後確認腳本可執行。
+2. 修改後確認腳本可執行，並執行 `uv run -q --with pymupdf python -I tests/test_find.py`，全部通過才繼續。
 3. 遞增 `.claude-plugin/plugin.json` 的 `version`，並在 `CHANGELOG.md` 新增一節。不遞增 `version`，使用者不會收到更新。
 4. commit 並 `git push`。
 

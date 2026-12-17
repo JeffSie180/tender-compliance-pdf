@@ -26,20 +26,80 @@ th {background-color: #eee;} .ok {color: #0a7a2a;} .ng {color: #c00000;} .pt {co
 """
 
 
+def _page_lines(page):
+    """把字依 PDF 內部的行分組。回傳 [(行內的字, 該行的框)]。"""
+    groups = {}
+    for w in page.get_text("words"):
+        groups.setdefault((w[5], w[6]), []).append(w)
+    lines = []
+    for ws in groups.values():
+        ws.sort(key=lambda w: w[7])
+        rect = pymupdf.Rect(ws[0][:4])
+        for w in ws:
+            rect.include_rect(pymupdf.Rect(w[:4]))
+        lines.append((ws, rect))
+    return lines
+
+
+def _next_line(lines, k):
+    """同一欄中，緊接在第 k 行下方的行。雙欄排版時，左右欄的字在內容順序裡可能交錯，所以用位置判斷，不用順序。"""
+    rect = lines[k][1]
+    best = None
+    for i, (_, r) in enumerate(lines):
+        overlap = min(rect.x1, r.x1) - max(rect.x0, r.x0)
+        if i != k and r.y0 >= rect.y1 - 2 and overlap > 0.5 * min(rect.width, r.width) and (best is None or r.y0 < lines[best][1].y0):
+            best = i
+    return best
+
+
+def _match(lines, k, p, toks):
+    """從第 k 行第 p 個字開始逐字比對，回傳用到的 (行, 字) 索引。行尾連字號斷字（config-/uration）視為一個字。"""
+    used = []
+    for ti, tok in enumerate(toks):
+        while p >= len(lines[k][0]):
+            k = _next_line(lines, k)
+            if k is None:
+                return None
+            p = 0
+        w = lines[k][0][p][4]
+        # 片語首尾可以是字的一部分（例如 `Off—The` 裡的 `Off`），中間的字必須完全相同
+        if w == tok or (ti == len(toks) - 1 and w.startswith(tok)) or (ti == 0 and w.endswith(tok)):
+            used.append((k, p))
+            p += 1
+        elif w.endswith("-") and p + 1 == len(lines[k][0]) and (nl := _next_line(lines, k)) is not None \
+                and tok in (w + lines[nl][0][0][4], w[:-1] + lines[nl][0][0][4]):
+            used += [(k, p), (nl, 0)]
+            k, p = nl, 1
+        else:
+            return None
+    return used
+
+
 def find(page, needle):
-    """找原文位置。跨行的片語 search_for 找不到，改用逐字比對，並依行回傳多個框。"""
-    if hits := page.search_for(needle):
-        return hits
+    """找原文位置，跨行的片語依行回傳多個框。
+    - 單行片語：用 search_for，框最精確，並找出所有出現處。
+    - 跨行片語：用自己的逐字比對（只接受同一欄緊接的下一行，所以不會橫跨左右欄），每行一個框。
+    - 自己找不到時，search_for 只在剛好一個框時才採用。它會把左右欄相鄰的字當成同一句，
+      多個框無法分辨是跨欄誤判還是真的出現多次。"""
     toks = needle.split()
-    words = page.get_text("words", sort=True)
+    lines = _page_lines(page)
+    found = []
+    for k, (ws, _) in enumerate(lines):
+        for p in range(len(ws)):
+            if used := _match(lines, k, p, toks):
+                found.append(used)
+    hits = page.search_for(needle)
+    if not found:
+        return hits if len(hits) == 1 else []
+    if all(len({lk for lk, _ in used}) == 1 for used in found):
+        return hits or [pymupdf.Rect(lines[used[0][0]][0][used[0][1]][:4]) for used in found]
     out = []
-    for i in range(len(words) - len(toks) + 1):
-        if [w[4] for w in words[i:i + len(toks)]] == toks:
-            lines = {}
-            for w in words[i:i + len(toks)]:
-                r = lines.setdefault((w[5], w[6]), pymupdf.Rect(w[:4]))
-                r.include_rect(pymupdf.Rect(w[:4]))
-            out += list(lines.values())
+    for used in found:
+        rects = {}
+        for lk, lp in used:
+            w = lines[lk][0][lp]
+            rects.setdefault(lk, pymupdf.Rect(w[:4])).include_rect(pymupdf.Rect(w[:4]))
+        out += list(rects.values())
     return out
 
 
