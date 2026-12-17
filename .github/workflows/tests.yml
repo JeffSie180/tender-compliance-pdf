@@ -1,0 +1,33 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    # build.py 使用 macOS 內建字型（Arial Unicode），所以在 macOS 上執行
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install PyMuPDF
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet pymupdf
+
+      - name: test_find
+        run: .venv/bin/python -I tests/test_find.py
+
+      - name: test_build
+        run: |
+          .venv/bin/python -I tests/test_build.py | tee test_build.log
+          # 找不到字型時測試會整組略過並以 0 結束，這裡視為失敗，避免誤以為通過
+          if grep -q '^SKIP' test_build.log; then echo "::error::test_build 被略過"; exit 1; fi
