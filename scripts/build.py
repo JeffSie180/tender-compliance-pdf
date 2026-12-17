@@ -51,18 +51,19 @@ def render_cover(spec, where):
     e = html.escape
     docs = spec["docs"]
     rows = "".join(
-        f"<tr><td>{item['no']}</td><td>{e(item['text'])}</td><td class='s'>"
-        + "<br>".join(f"{e(docs[r['doc']]['short'])} p.{r['page']} → 第{where[(r['doc'], r['page'])]}頁" for r in item["refs"])
-        + f"</td><td class='{STATUS_CLASS[item['status']]}'><b>{item['status']}</b><br>"
-        f"<span class='s'>{e(item.get('note', ''))}</span></td></tr>"
+        f"<tr><td>{item['no']}</td><td>{e(item['text'])}</td><td class='{STATUS_CLASS[item['status']]}'><b>{item['status']}</b><br>"
+        f"<span class='s'>{e(item.get('note', ''))}</span><br>"
+        f"<span class='s'><b>佐證頁：</b>"
+        + "；".join(f"{e(docs[r['doc']]['short'])} 原文 p.{r['page']} → 本檔第{where[(r['doc'], r['page'])]}頁" for r in item["refs"])
+        + "</span></td></tr>"
         for item in spec["items"])
     doc_rows = "".join(
         f"<tr><td>{e(d['short'])}</td><td>{e(d['title'])}</td><td>{e(d['version'])}</td><td>{e(d['source'])}</td></tr>"
         for d in docs.values())
     body = f"""<h1>{e(spec['title'])}</h1>
-<p class='s'>依據：{e(spec['basis'])}　｜　引用頁以黃底紅框標注，[n] 為規範項次。頁碼格式：原文件頁碼 → 本檔頁碼。</p>
+<p class='s'>依據：{e(spec['basis'])}　｜　引用頁以黃底紅框標注，[n] 為規範項次。佐證頁格式：原文頁碼 → 本檔頁碼（右下角 Page N / 總頁數）。</p>
 <h2>規範對照表</h2>
-<table><tr><th>項次</th><th>規範內容</th><th>原廠佐證</th><th>結果 / 說明</th></tr>{rows}</table>
+<table><tr><th>項次</th><th>規範內容</th><th>結果 / 說明</th></tr>{rows}</table>
 <h2>引用原廠文件</h2>
 <table><tr><th>簡稱</th><th>文件</th><th>版本</th><th>取得來源</th></tr>{doc_rows}</table>"""
     story = pymupdf.Story(html=body, user_css=CSS, archive=pymupdf.Archive(str(FONT.parent)))
@@ -138,6 +139,8 @@ def main(spec_path, out_path):
             toc.append([1, spec["docs"][last]["title"], where[key]])
         toc.append([2, f"p.{key[1]} " + (f"項 {', '.join(nos)}" if nos else "封面"), where[key]])
     out.set_toc(toc)
+    for i, page in enumerate(out, 1):  # 右下角總頁碼，對照表的「本檔第N頁」即指此
+        page.insert_text((page.rect.width - 80, page.rect.height - 12), f"Page {i} / {out.page_count}", fontsize=9, fontname="helv", color=(0.3, 0.3, 0.3))
     out.subset_fonts()  # 不做子集化時檔案會大十幾倍
     out.save(out_path, garbage=4, deflate=True)
     print(f"OK {out_path}: {out.page_count} 頁（對照表 {n_cover} 頁）")
