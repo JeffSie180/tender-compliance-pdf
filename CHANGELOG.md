@@ -6,6 +6,25 @@
 - 次版本：新增功能或版面變更，舊的 `spec.json` 仍可使用。
 - 修正版本：只修正錯誤或文件。
 
+## 2.0.0（2026-12-17）
+
+### 破壞性變更
+- 改以 Claude Code plugin 發佈。`SKILL.md` 與 `scripts/` 移到 `skills/tender-compliance-pdf/`。
+- 舊的 `git clone` 到 `~/.claude/skills/` 的安裝方式不再適用。請改用 plugin 安裝。
+- 指令改為 `/tender-compliance-pdf:tender-compliance-pdf`。直接說明需求仍會自動載入。
+
+### 新增
+- `.claude-plugin/plugin.json` 與 `.claude-plugin/marketplace.json`。
+- 安裝與更新說明。第三方 marketplace 預設不自動更新，README 說明如何開啟。
+
+### 變更
+- `SKILL.md` 內的腳本路徑改用 `${CLAUDE_SKILL_DIR}`，不再寫死 `~/.claude/skills/...`。
+- `SKILL.md` 的維護段落改為 plugin 發佈流程：修改後遞增 `version`。
+- README 的「用個人 agent 使用」縮短為「用其他 agent 使用」。
+
+### 相容性
+- `spec.json` 格式不變。舊專案的 `原廠文件/spec.json` 可直接使用。
+
 ## 1.2.0（2026-12-17）
 
 ### 變更

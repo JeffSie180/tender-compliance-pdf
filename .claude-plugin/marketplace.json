@@ -1,0 +1,15 @@
+{
+  "name": "tender-compliance-pdf",
+  "owner": { "name": "JeffSie180" },
+  "metadata": {
+    "description": "開標規範達標佐證 PDF 的 Claude Code plugin"
+  },
+  "plugins": [
+    {
+      "name": "tender-compliance-pdf",
+      "source": "./",
+      "description": "依開標規範逐項尋找原廠文件，在原文標注對應的規範項次，產生達標佐證 PDF。",
+      "category": "productivity"
+    }
+  ]
+}

@@ -11,7 +11,7 @@ description: 依開標規範／招標規格（.docx、.doc、.pdf）逐項尋找
 
 ## 1. 讀規範
 
-`textutil -convert txt -stdout <檔案>`（macOS，.doc 與 .docx 皆可；PDF 用 `scripts/grep_pdf.py <pdf> --page N`）。
+`textutil -convert txt -stdout <檔案>`（macOS，.doc 與 .docx 皆可；PDF 用 `${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf> --page N`）。
 
 - 每條可驗收的要求編一個項次；「儲存設備」這類標題不編。自動編號在轉文字時會消失，原文若有編號就沿用。
 - 規範文字照抄，不改寫。
@@ -31,8 +31,8 @@ description: 依開標規範／招標規格（.docx、.doc、.pdf）逐項尋找
 ## 3. 逐項查證
 
 ```bash
-uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/scripts/grep_pdf.py <pdf> "關鍵字1" "關鍵字2"
-uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/scripts/grep_pdf.py <pdf> --page 11
+uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf> "關鍵字1" "關鍵字2"
+uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf> --page 11
 ```
 
 找到關鍵字後要讀整頁上下文，因為關鍵字可能出現在相反的敘述裡。例：查得到「Telnet console」，但它其實列在 *Features removed in this release* 底下。
@@ -82,7 +82,7 @@ uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/script
 ## 5. 產生並檢查
 
 ```bash
-uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/scripts/build.py 原廠文件/spec.json "<案名>_達標佐證.pdf"
+uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<案名>_達標佐證.pdf"
 ```
 
 腳本會一次列出所有錯誤（字串找不到、頁碼超出、標符合卻沒佐證等）。修正 `spec.json`，不要為了通過而刪掉佐證。
@@ -98,4 +98,13 @@ uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/script
 
 ## 維護本 skill
 
-本目錄是 git repo（`JeffSie180/tender-compliance-pdf`）。使用者要求修改後同步到 GitHub：改動這裡的任何檔案前先 `git pull --ff-only`，改完並確認腳本可執行後，立即 commit 並 `git push`。只提交 skill 本身，不要放入案件規範、原廠 PDF 或客戶資料。push 失敗時告訴使用者，不要 force push。
+這個 skill 以 plugin 發佈，repo 是 `JeffSie180/tender-compliance-pdf`。plugin 的安裝目錄只是快取，不要在那裡修改。
+
+使用者要求修改時，到維護者的 repo 工作目錄操作：
+
+1. 先 `git pull --ff-only`。
+2. 修改後確認腳本可執行。
+3. 遞增 `.claude-plugin/plugin.json` 的 `version`，並在 `CHANGELOG.md` 新增一節。不遞增 `version`，使用者不會收到更新。
+4. commit 並 `git push`。
+
+只提交 skill 本身，不要放入案件規範、原廠 PDF 或客戶資料。push 失敗時告訴使用者，不要 force push。

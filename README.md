@@ -1,10 +1,10 @@
 # tender-compliance-pdf
 
-這個 [Claude Code](https://claude.com/claude-code) Agent Skill 幫你做開標規範的達標佐證。
+這個 [Claude Code](https://claude.com/claude-code) plugin 幫你做開標規範的達標佐證。
 
 它讀開標規範，逐項找原廠文件，在原文標出對應的規範項次，最後產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**1.2.0**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**2.0.0**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 產出
 
@@ -24,25 +24,34 @@ PDF 包含：
 
 ## 需求
 
-- macOS。腳本使用 `/System/Library/Fonts/Supplemental/Arial Unicode.ttf` 字型，`SKILL.md` 使用 `textutil` 轉換 .docx 和 .doc。
+- Claude Code 2.1.275 或更新版本。
+- macOS。腳本使用 `/System/Library/Fonts/Supplemental/Arial Unicode.ttf` 字型，skill 使用 `textutil` 轉換 .docx 和 .doc。
 - [uv](https://docs.astral.sh/uv/)。執行時自動取得 PyMuPDF。
 - 可上網。Claude 需要下載原廠文件。
 
 ## 安裝
 
-把這個 repo 複製到 Claude Code 的 skills 資料夾：
+在 Claude Code 輸入：
 
-```bash
-git clone https://github.com/JeffSie180/tender-compliance-pdf ~/.claude/skills/tender-compliance-pdf
+```
+/plugin install tender-compliance-pdf --marketplace JeffSie180/tender-compliance-pdf
 ```
 
-更新：
+或在終端機執行：
 
 ```bash
-git -C ~/.claude/skills/tender-compliance-pdf pull --ff-only
+claude plugin marketplace add JeffSie180/tender-compliance-pdf
+claude plugin install tender-compliance-pdf@tender-compliance-pdf
 ```
 
-只想用在單一專案時，複製到該專案的 `.claude/skills/tender-compliance-pdf`。
+## 更新
+
+第三方 marketplace 預設**不會**自動更新。請擇一：
+
+- **開啟自動更新（建議）**：在 Claude Code 輸入 `/plugin`，選 **Marketplaces**，選 `tender-compliance-pdf`，開啟 auto-update。之後 Claude Code 啟動時會在背景更新。
+- **手動更新**：輸入 `/plugin marketplace update tender-compliance-pdf`，或在終端機執行 `claude plugin update tender-compliance-pdf@tender-compliance-pdf`。
+
+只有 `plugin.json` 的 `version` 改變時，使用者才會收到新版。更新後請重新啟動 Claude Code。
 
 ## 用 Claude Code 使用
 
@@ -51,7 +60,7 @@ git -C ~/.claude/skills/tender-compliance-pdf pull --ff-only
 3. 輸入下面的指令。把檔名換成你的規範檔。
 
 ```
-/tender-compliance-pdf 依照 @開標規範.docx 找原廠文件，做一份達標佐證 PDF
+/tender-compliance-pdf:tender-compliance-pdf 依照 @開標規範.docx 找原廠文件，做一份達標佐證 PDF
 ```
 
 你也可以不用指令，直接說「幫這份開標規範做達標佐證」。Claude 會自動載入這個 skill。
@@ -67,43 +76,19 @@ git -C ~/.claude/skills/tender-compliance-pdf pull --ff-only
 ### 修改結果
 
 - 要改某項的結果或說明，直接告訴 Claude。
-- 要自己改，編輯 `原廠文件/spec.json`，再執行：
+- 要自己改，編輯 `原廠文件/spec.json`，再請 Claude 重新產生 PDF。
 
-```bash
-uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/scripts/build.py 原廠文件/spec.json "案名_達標佐證.pdf"
-```
+`spec.json` 的欄位說明在 [SKILL.md](skills/tender-compliance-pdf/SKILL.md) 第 4 節。
 
-`spec.json` 的欄位說明在 [SKILL.md](SKILL.md) 第 4 節。
+## 用其他 agent 使用
 
-## 用個人 agent 使用
+這個 skill 是一份指示加兩支腳本，不綁定特定 agent。agent 需要能執行 shell、讀寫檔案、上網。
 
-「個人 agent」指你自己寫的、或 Claude Code 以外的 agent 程式。這個 skill 是一份指示（`SKILL.md`）加兩支腳本。符合下列條件的 agent 都能使用：
+1. 複製這個 repo。
+2. 把 [SKILL.md](skills/tender-compliance-pdf/SKILL.md) 的內容放進 agent 的 system prompt。
+3. 把 `SKILL.md` 內的 `${CLAUDE_SKILL_DIR}` 全部改成 `skills/tender-compliance-pdf` 的實際路徑。
 
-- agent 能執行 shell 指令。
-- agent 能讀寫本機檔案。
-- agent 能上網下載 PDF。
-
-設定步驟：
-
-1. 把 repo 複製到任一資料夾，例如 `~/agents/tender-compliance-pdf`。
-2. 在 agent 的 system prompt 放入 `SKILL.md` 的內容。
-3. 把 `SKILL.md` 內的 `~/.claude/skills/tender-compliance-pdf` 全部改成你的實際路徑。
-4. 給 agent 一個工作資料夾，放開標規範。`原廠文件/` 和 PDF 都會寫在這裡。
-5. 對 agent 下任務，例如「依照 開標規範.docx 做達標佐證 PDF」。
-
-兩支腳本可以獨立執行：
-
-| 腳本 | 用途 | 指令 |
-|---|---|---|
-| `scripts/grep_pdf.py` | 找關鍵字，印出頁碼 | `uv run -q --with pymupdf python -I scripts/grep_pdf.py <pdf> "關鍵字"` |
-| `scripts/grep_pdf.py` | 印出整頁文字 | `uv run -q --with pymupdf python -I scripts/grep_pdf.py <pdf> --page N` |
-| `scripts/build.py` | 由 `spec.json` 產生 PDF | `uv run -q --with pymupdf python -I scripts/build.py <spec.json> <輸出.pdf>` |
-
-### 不是 macOS 時
-
-- 在 `scripts/build.py` 第 9 行，把 `FONT` 改成你系統上的 CJK 字型路徑。
-- `textutil` 只存在於 macOS。改用 `pandoc` 或 LibreOffice 把 .docx 和 .doc 轉成文字。
-- 這兩項改動沒有在 macOS 以外測試。
+我沒有在 Claude Code 以外的 agent 測試過。
 
 ## 疑難排解
 
@@ -112,7 +97,8 @@ uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/script
 | `build.py` 回報「找不到」某個字串 | `highlight` 要和原文一字不差。用 `grep_pdf.py --page N` 印出該頁，再複製原文。 |
 | `build.py` 回報頁碼超出 | `page` 是 PDF 實際頁序，不是頁尾印的頁碼。用 `grep_pdf.py` 確認。 |
 | 官網下載失敗 | 請 Claude 改用公開鏡像，或你自己下載後放進 `原廠文件/`。 |
-| 中文顯示成方塊 | 確認 `FONT` 路徑的字型存在。 |
+| 中文顯示成方塊 | 確認 `scripts/build.py` 第 9 行 `FONT` 的字型檔存在。非 macOS 要改這個路徑。 |
+| 更新後沒有變化 | 確認已重新啟動 Claude Code，並用 `/plugin` 檢查版本。 |
 
 ## 限制
 
