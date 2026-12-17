@@ -133,8 +133,13 @@ def add_evidence(out, spec, src, key, marks, texts):
                 text(3, hit.y1 - 1, f"[{no}]", 8, RED)
                 first = first or hit
         if first:  # 上方的框用較右的垂直線，連線才不會穿過下方的框
-            vx, my, hy = w - 14 - 6 * i, y + bh / 2, (first.y0 + first.y1) / 2
-            new.draw_polyline([(right, my), (vx, my), (vx, hy), (first.x1, hy)], color=RED, width=0.8)
+            vx, my, hy = w - 8 - 4 * i, y + bh / 2, (first.y0 + first.y1) / 2
+            # 同一行在標注右側還有文字時，線停在最右側文字之後，加箭頭，避免壓到字
+            blockers = [b for b in page.get_text("words") if b[1] + band < hy < b[3] + band and b[2] > first.x1 + 0.5]
+            end = max([b[2] for b in blockers] + [first.x1 - 3]) + 3
+            new.draw_polyline([(right, my), (vx, my), (vx, hy), (end, hy)], color=RED, width=0.8)
+            if blockers:
+                new.draw_polyline([(end + 5, hy - 2.5), (end, hy), (end + 5, hy + 2.5)], color=RED, width=0.8)
         y += bh + 5
     text(14, band - 5, f"{d['title']}（{d['version']}）原文件 p.{n}", 8.5, (0.2, 0.2, 0.2))
     return list(dict.fromkeys(str(no) for no, _ in marks))
