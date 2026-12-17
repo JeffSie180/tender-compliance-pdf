@@ -1,0 +1,101 @@
+---
+name: tender-compliance-pdf
+description: 依開標規範／招標規格（.docx、.doc、.pdf）逐項尋找並下載原廠文件（datasheet、QuickSpecs、user guide），在原文標注符合哪一項規範，統整成一份含規範對照表的達標佐證 PDF。Use when the user 要做「達標」「規格佐證」「規範對照」「投標附原廠型錄」，or asks to find vendor documents that prove a server, storage, switch or other product meets a tender spec, for any brand (HPE, NetApp, Dell, Cisco…), even if they do not say PDF. Not for drafting a new tender spec.
+---
+
+# 開標規範達標佐證
+
+產出：`<案名>_達標佐證.pdf`（對照表 + 已標注的原廠引用頁），以及 `原廠文件/`（原檔 + `spec.json`）。
+
+這份 PDF 會被拿去投標審查，所以錯標「符合」比標「不符」嚴重得多。每個結論都要有原文撐著，撐不住就照實標示。
+
+## 1. 讀規範
+
+`textutil -convert txt -stdout <檔案>`（macOS，.doc 與 .docx 皆可；PDF 用 `scripts/grep_pdf.py <pdf> --page N`）。
+
+- 每條可驗收的要求編一個項次；「儲存設備」這類標題不編。自動編號在轉文字時會消失，原文若有編號就沿用。
+- 規範文字照抄，不改寫。
+- 一項常含好幾個條件（「支援 SNMPv3 與 Syslog，且可同時 8 人登入」是三個），逐一拆開查證。
+- 同資料夾若有過去的達標文件，先看它的寫法。
+
+規範沒寫清楚產品型號時，先問使用者。
+
+## 2. 找並下載原廠文件
+
+先抓產品主規格（QuickSpecs／datasheet），多數項目靠它；剩下的才補 user guide、控制卡手冊、服務說明。文件以涵蓋該世代的最新版為準。
+
+- 先試原廠官網。若官網擋自動存取，不要偽裝 header 或用其他方式繞過；改找公開鏡像（經銷商、OEM）上的原廠原版 PDF，或請使用者自行下載。
+- 經銷商自己寫的商品頁不是原廠文件，不能當佐證。
+- 存到 `原廠文件/`。下載後用 `file` 確認是 PDF，再看首頁與頁尾，記下文件編號、版本、日期和取得來源。搜尋結果的摘要不能代替讀原文。
+
+## 3. 逐項查證
+
+```bash
+uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/scripts/grep_pdf.py <pdf> "關鍵字1" "關鍵字2"
+uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/scripts/grep_pdf.py <pdf> --page 11
+```
+
+找到關鍵字後要讀整頁上下文，因為關鍵字可能出現在相反的敘述裡。例：查得到「Telnet console」，但它其實列在 *Features removed in this release* 底下。
+
+| 狀態 | 何時用 |
+|---|---|
+| 符合 | 每個條件都有適用本產品的原文 |
+| 部分佐證 | 文件只證明一部分，或需要實物照片、原廠聲明等補件 |
+| 不符 | 任一條件與原廠文件牴觸 |
+
+判斷時留意：
+- 選配件（CPU、控制卡、網卡）必須出現在**這台機器**的主規格裡，而且同一套配置要能同時滿足所有項目。選了哪個料件寫進 `note`。
+- 「支援」與「本案須提供」不同；後者要能對應到實際配置。
+- 舊版或舊世代文件不能單獨證明新世代產品的功能；只有這種證據時標「部分佐證」，並在 `note` 寫明文件年份。
+- 不符的項目也要引用牴觸的那一頁，並在 `note` 建議怎麼改規範。不要自行改寫規範或放寬解釋。
+
+## 4. 寫 `原廠文件/spec.json`
+
+```json
+{
+  "title": "Example Corp RackServer X200 開標規範達標佐證",
+  "basis": "範例伺服器開標規範.docx",
+  "docs": {
+    "DS": {
+      "file": "X200_Datasheet.pdf",
+      "title": "Example Corp RackServer X200 Datasheet",
+      "short": "X200 Datasheet",
+      "version": "EX-0001, V3 (2030-01-15)",
+      "source": "example.com（原廠官網）"
+    }
+  },
+  "items": [
+    {
+      "no": 1,
+      "text": "伺服器須提供2個(含)以上25Gb乙太網路埠。",
+      "status": "符合",
+      "note": "配置 EX-NIC25 雙埠網卡",
+      "refs": [{"doc": "DS", "page": 1, "highlight": ["EX-NIC25 25Gb 2-port Ethernet Adapter"]}]
+    }
+  ]
+}
+```
+
+- `page` 是 PDF 實際頁序（`grep_pdf.py` 印的頁碼），可能與頁尾印的頁碼不同。
+- `highlight` 照抄原文，挑能單獨看懂的完整片語。該頁每個相同字串都會被標注，太短的字會標到不相干的地方。
+
+## 5. 產生並檢查
+
+```bash
+uv run -q --with pymupdf python -I ~/.claude/skills/tender-compliance-pdf/scripts/build.py 原廠文件/spec.json "<案名>_達標佐證.pdf"
+```
+
+腳本會一次列出所有錯誤（字串找不到、頁碼超出、標符合卻沒佐證等）。修正 `spec.json`，不要為了通過而刪掉佐證。
+
+接著把每一頁轉成圖片實際看過：標注的位置對不對、那段原文是否真的證明該項、對照表有沒有漏掉規範條目。腳本只能確認字串存在，無法確認它的意思。
+
+## 6. 回報
+
+先講幾項符合、部分佐證、不符，再列：
+- 部分佐證與不符的項目：原因、需要補什麼或建議怎麼改
+- 你代選的料件
+- 非官網取得的文件
+
+## 維護本 skill
+
+本目錄是 git repo（`JeffSie180/tender-compliance-pdf`）。使用者要求修改後同步到 GitHub：改動這裡的任何檔案前先 `git pull --ff-only`，改完並確認腳本可執行後，立即 commit 並 `git push`。只提交 skill 本身，不要放入案件規範、原廠 PDF 或客戶資料。push 失敗時告訴使用者，不要 force push。
