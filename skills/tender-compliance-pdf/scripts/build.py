@@ -1,5 +1,6 @@
 """規範達標佐證 PDF：封面對照表 + 原廠文件引用頁（螢光標注 + 規範項次標籤）。
-用法: uv run --with pymupdf python -I build.py <spec.json> <輸出.pdf> [--deny 詞1,詞2] [--allow-pii]
+用法: uv run --with pymupdf python -I build.py <spec.json> <輸出.pdf> [--deny 詞1,詞2] [--allow-pii] [--no-cover] [--external]
+版本：預設含對照表與原廠封面（內部複核版）。--no-cover 不附對照表。--external 對外版：不附對照表與封面，只有紅框佐證頁（說明欄的備註不會出現）。
 隱私：產生前會檢查 title、basis、各項 text 與 note、輸出檔名是否含個資，有就中止。--deny 傳入必須不出現的詞（例如機關或廠商名稱，不要寫進檔案）。
 spec.json 格式見 SKILL.md；docs[].file 相對於 spec.json 所在目錄。"""
 import html, importlib.util, io, json, sys
@@ -67,7 +68,7 @@ def render_cover(spec, where):
         f"<tr><td>{e(d['short'])}</td><td>{e(d['title'])}</td><td>{e(d['version'])}</td><td>{e(d['source'])}</td></tr>"
         for d in docs.values())
     body = f"""<h1>{e(spec['title'])}</h1>
-<p class='s'>依據：{e(spec['basis'])}　｜　引用頁以黃底紅框標注，[n] 為規範項次。佐證頁格式：原文頁碼 → 本檔頁碼（右下角 Page N / 總頁數）。</p>
+<p class='s'>依據：{e(spec['basis'])}　｜　佐證頁頂端的紅框為規範原文，紅線連到黃底標注。佐證頁格式：原文頁碼 → 本檔頁碼（右下角 Page N / 總頁數）。</p>
 <h2>規範對照表</h2>
 <table><tr><th>項次</th><th>規範內容</th><th>結果 / 說明</th></tr>{rows}</table>
 <h2>引用原廠文件</h2>
@@ -85,29 +86,58 @@ def render_cover(spec, where):
     return pymupdf.open("pdf", buf.getvalue())
 
 
-def add_evidence(out, spec, src, key, marks):
+def wrap(font, s, size, width):
+    """逐字換行（中英混排都適用）。"""
+    lines, cur = [], ""
+    for ch in s:
+        if cur and font.text_length(cur + ch, fontsize=size) > width:
+            lines.append(cur)
+            cur = ch
+        else:
+            cur += ch
+    return lines + [cur]
+
+
+def add_evidence(out, spec, src, key, marks, texts):
+    """頂端每個對應項次一個紅框（框內是規範原文），紅線連到原文的黃底標注。"""
     doc, n = key
     page = src[doc][n - 1]
     w, h = page.rect.width, page.rect.height
-    new = out.new_page(width=w, height=h + BAND)
-    new.show_pdf_page(pymupdf.Rect(0, BAND, w, h + BAND), src[doc], n - 1)
+    font = pymupdf.Font(fontfile=str(FONT))
+    k = len(marks)
+    right = w - 14 - 6 * k  # 右側留給連線
+    boxes = [wrap(font, f"{no}. {texts[no]}", 10, right - 14 - 10) for no, _ in marks]
+    box_h = [13 * len(ls) + 8 for ls in boxes]
+    band = BAND if not marks else 8 + sum(bh + 5 for bh in box_h) + 16
+    new = out.new_page(width=w, height=h + band)
+    new.show_pdf_page(pymupdf.Rect(0, band, w, h + band), src[doc], n - 1)
 
     def text(x, y, s, size, color):
         new.insert_text((x, y), s, fontsize=size, color=color, fontname="cjk", fontfile=str(FONT))
 
-    for no, needles in marks:
+    new.draw_rect(pymupdf.Rect(0, 0, w, band), color=None, fill=(1, 0.97, 0.97))
+    d = spec["docs"][doc]
+    if not marks:
+        text(14, 19, "原廠文件封面", 13, RED)
+    y = 8
+    for i, ((no, needles), lines, bh) in enumerate(zip(marks, boxes, box_h)):
+        box = pymupdf.Rect(14, y, right, y + bh)
+        new.draw_rect(box, color=RED, fill=(1, 1, 1), width=1)
+        for j, line in enumerate(lines):
+            text(18, y + 13 * (j + 1) - 1, line, 10, (0, 0, 0))
+        first = None
         for needle in needles:
             for hit in page.search_for(needle):
-                hit += (0, BAND, 0, BAND)
+                hit += (0, band, 0, band)
                 new.draw_rect(hit, color=RED, fill=YELLOW, width=0.6, fill_opacity=0.35)
                 text(3, hit.y1 - 1, f"[{no}]", 8, RED)
-    nos = list(dict.fromkeys(str(no) for no, _ in marks))
-    d = spec["docs"][doc]
-    new.draw_rect(pymupdf.Rect(0, 0, w, BAND), color=None, fill=(1, 0.95, 0.95))
-    # 用「對應」不用「符合」：引用頁也可能是不符的依據
-    text(14, 19, f"對應規範第 {'、'.join(nos)} 項" if nos else "原廠文件封面", 13, RED)
-    text(14, 37, f"{d['title']}（{d['version']}）原文件 p.{n}", 8.5, (0.2, 0.2, 0.2))
-    return nos
+                first = first or hit
+        if first:  # 上方的框用較右的垂直線，連線才不會穿過下方的框
+            vx, my, hy = w - 14 - 6 * i, y + bh / 2, (first.y0 + first.y1) / 2
+            new.draw_polyline([(right, my), (vx, my), (vx, hy), (first.x1, hy)], color=RED, width=0.8)
+        y += bh + 5
+    text(14, band - 5, f"{d['title']}（{d['version']}）原文件 p.{n}", 8.5, (0.2, 0.2, 0.2))
+    return list(dict.fromkeys(str(no) for no, _ in marks))
 
 
 def pii_errors(spec, out_path, deny):
@@ -133,36 +163,42 @@ def main(spec_path, out_path, *flags):
     if errors := validate(spec, src):
         sys.exit("\n".join(errors))
 
-    marks = {(k, 1): [] for k in src}  # 每份文件都附封面頁
-    for item in spec["items"]:
+    external = "--external" in flags
+    no_table = external or "--no-cover" in flags
+    texts = {item["no"]: item["text"] for item in spec["items"]}
+    marks = {} if external else {(k, 1): [] for k in src}  # 對外版不附原廠封面
+    for item in sorted(spec["items"], key=lambda i: i["no"]):
         for ref in item["refs"]:
             marks.setdefault((ref["doc"], ref["page"]), []).append((item["no"], ref["highlight"]))
-    order = sorted(marks, key=lambda k: (list(src).index(k[0]), k[1]))
+    # 依項次排序：一頁被多項引用時，排在最小項次的位置，只出現一次
+    docs_order = list(src)
+    order = sorted(marks, key=lambda k: (min((no for no, _ in marks[k]), default=0), docs_order.index(k[0]), k[1]))
 
     # 封面頁數會影響頁碼、頁碼又會影響封面排版，重算到穩定為止
-    n_cover = 1
-    for _ in range(5):
+    n_cover = 0 if no_table else 1
+    where = {key: n_cover + i for i, key in enumerate(order, 1)}
+    out = pymupdf.open()
+    for _ in range(5 if not no_table else 0):
         where = {key: n_cover + i for i, key in enumerate(order, 1)}
         out = render_cover(spec, where)
         if out.page_count == n_cover:
             break
         n_cover = out.page_count
     else:
-        sys.exit("封面頁數無法收斂")
+        if not no_table:
+            sys.exit("封面頁數無法收斂")
 
-    toc, last = [[1, "規範對照表", 1]], None
+    toc = [] if no_table else [[1, "規範對照表", 1]]
     for key in order:
-        nos = add_evidence(out, spec, src, key, marks[key])
-        if key[0] != last:
-            last = key[0]
-            toc.append([1, spec["docs"][last]["title"], where[key]])
-        toc.append([2, f"p.{key[1]} " + (f"項 {', '.join(nos)}" if nos else "封面"), where[key]])
+        nos = add_evidence(out, spec, src, key, marks[key], texts)
+        toc.append([1, f"項 {', '.join(nos)} · {spec['docs'][key[0]]['short']} p.{key[1]}" if nos else f"{spec['docs'][key[0]]['short']} 封面", where[key]])
     out.set_toc(toc)
-    for i, page in enumerate(out, 1):  # 右下角總頁碼，對照表的「本檔第N頁」即指此
-        page.insert_text((page.rect.width - 80, page.rect.height - 12), f"Page {i} / {out.page_count}", fontsize=9, fontname="helv", color=(0.3, 0.3, 0.3))
+    for i, page in enumerate(out, 1):  # 左下角總頁碼，對照表的「本檔第N頁」即指此
+        page.insert_text((14, page.rect.height - 5), f"Page {i} / {out.page_count}", fontsize=9, fontname="helv", color=(0.3, 0.3, 0.3))
+    shared = sum(len(v) > 1 for v in marks.values())
     out.subset_fonts()  # 不做子集化時檔案會大十幾倍
     out.save(out_path, garbage=4, deflate=True)
-    print(f"OK {out_path}: {out.page_count} 頁（對照表 {n_cover} 頁）")
+    print(f"OK {out_path}: {out.page_count} 頁（對照表 {n_cover} 頁，引用頁 {len(order)} 頁，其中 {shared} 頁被多項共用）")
 
 
 if __name__ == "__main__":
