@@ -1,9 +1,15 @@
 """規範達標佐證 PDF：封面對照表 + 原廠文件引用頁（螢光標注 + 規範項次標籤）。
-用法: uv run --with pymupdf python -I build.py <spec.json> <輸出.pdf>
+用法: uv run --with pymupdf python -I build.py <spec.json> <輸出.pdf> [--deny 詞1,詞2] [--allow-pii]
+隱私：產生前會檢查 title、basis、各項 text 與 note、輸出檔名是否含個資，有就中止。--deny 傳入必須不出現的詞（例如機關或廠商名稱，不要寫進檔案）。
 spec.json 格式見 SKILL.md；docs[].file 相對於 spec.json 所在目錄。"""
-import html, io, json, sys
+import html, importlib.util, io, json, sys
 from pathlib import Path
 import pymupdf
+
+# python -I 不會把本資料夾加進 sys.path，所以用路徑載入
+_spec = importlib.util.spec_from_file_location("pii_check", Path(__file__).with_name("pii_check.py"))
+pii_check = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(pii_check)
 
 # shortcut: 只支援 macOS 內建字型，要在其他系統執行時再改路徑
 FONT = Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf")
@@ -104,8 +110,21 @@ def add_evidence(out, spec, src, key, marks):
     return nos
 
 
-def main(spec_path, out_path):
+def pii_errors(spec, out_path, deny):
+    """檢查會寫進 PDF 對照表與檔名的文字。只回報種類與遮蔽片段。"""
+    fields = {"title": spec.get("title", ""), "basis": spec.get("basis", ""), "輸出檔名": Path(out_path).name}
+    for item in spec["items"]:
+        fields[f"項 {item['no']} text"] = item["text"]
+        fields[f"項 {item['no']} note"] = item.get("note", "")
+    return [f"隱私: {name} 疑似{kind} {shown}" for name, text in fields.items()
+            for kind, _, shown in pii_check.scan(text, deny)]
+
+
+def main(spec_path, out_path, *flags):
+    deny = flags[flags.index("--deny") + 1].split(",") if "--deny" in flags else []
     spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+    if "--allow-pii" not in flags and (errs := pii_errors(spec, out_path, deny)):
+        sys.exit("\n".join(errs) + "\n已中止。請把個資改成〔已遮蔽〕或通用代稱後重跑。確認沒有個資時才可加 --allow-pii。")
     base = Path(spec_path).resolve().parent
     src = {k: pymupdf.open(base / d["file"]) for k, d in spec["docs"].items()}
     for doc in src.values():
@@ -147,4 +166,4 @@ def main(spec_path, out_path):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:])

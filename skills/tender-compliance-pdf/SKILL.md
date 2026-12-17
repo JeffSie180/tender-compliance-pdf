@@ -1,6 +1,6 @@
 ---
 name: tender-compliance-pdf
-description: 依開標規範／招標規格（.docx、.doc、.pdf）逐項尋找並下載原廠文件（datasheet、QuickSpecs、user guide），在原文標注符合哪一項規範，統整成一份含規範對照表的達標佐證 PDF。Use when the user 要做「達標」「規格佐證」「規範對照」「投標附原廠型錄」，or asks to find vendor documents that prove a server, storage, switch or other product meets a tender spec, for any brand (HPE, NetApp, Dell, Cisco…), even if they do not say PDF. Not for drafting a new tender spec.
+description: 依開標規範／招標規格（.docx、.doc、.pdf）逐項尋找並下載原廠文件（datasheet、QuickSpecs、user guide），在原文標注符合哪一項規範，統整成一份含規範對照表的達標佐證 PDF。Use when the user 要做「達標」「規格佐證」「規範對照」「投標附原廠型錄」，or asks to find vendor documents that prove a server, storage, switch or other product meets a tender spec, for any brand (HPE, NetApp, Dell, Cisco…), even if they do not say PDF. Not for drafting a new tender spec. Removes personal data (去識別化) from outputs and never sends it to external services.
 ---
 
 # 開標規範達標佐證
@@ -9,12 +9,29 @@ description: 依開標規範／招標規格（.docx、.doc、.pdf）逐項尋找
 
 這份 PDF 會被拿去投標審查，所以錯標「符合」比標「不符」嚴重得多。每個結論都要有原文撐著，撐不住就照實標示。
 
+## ⚠️ 隱私與去識別化（最優先，高於其他所有步驟）
+
+**開標規範常含個人資料與機密。這個 skill 的第一原則：個資不離開本機，也不進入輸出。**
+
+個資包含：承辦人與聯絡人姓名、電話、傳真、email、地址、身分證／居留證號、統一編號、銀行帳號，以及機關名稱、廠商名稱、案名、案號、預算金額。
+
+1. **不外送。** WebSearch、WebFetch、下載網址、任何查詢字串，只能放廠牌、產品型號、技術名詞、文件編號。禁止放機關名、案名、案號、人名、預算，也不要貼規範原文整段。
+2. **不寫入。** `spec.json`、PDF、輸出檔名、`原廠文件/`、commit、對外回報，都不得含個資。要保留位置時改寫成「〔已遮蔽〕」或通用代稱（「機關」「廠商」）。
+   - 案名用通用名稱，例如「DL380 Gen12 伺服器」。
+   - `basis` 寫「開標規範」，不要寫原檔名，因為檔名可能含機關名或案號。
+3. **規範原檔不複製。** 不放進輸出資料夾，不放進 repo。
+4. **產生前檢查。** `build.py` 會自動檢查 `title`、`basis`、各項 `text` 與 `note`、輸出檔名，發現疑似個資就中止。用 `--deny` 傳入機關名、廠商名等不得出現的詞。這些詞只寫在指令裡，不寫進任何檔案。
+5. **自己再讀一次。** 檢查只是規則比對，會漏抓沒有標籤的姓名和機關名稱。交付前請逐項重讀 `title`、`text`、`note`。
+6. **回報時也遵守。** 對話回報不重述個資，只用項次和通用代稱。
+7. **例外只有一個。** 第 1 節「規範文字照抄」的唯一例外，就是遮蔽個資。使用者明確要求保留個資時，先確認用途，並提醒他 PDF 會交給審查方。確認沒有個資時才可加 `--allow-pii`。
+
 ## 1. 讀規範
 
 `textutil -convert txt -stdout <檔案>`（macOS，.doc 與 .docx 皆可；PDF 用 `${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf> --page N`）。
 
 - 每條可驗收的要求編一個項次；「儲存設備」這類標題不編。自動編號在轉文字時會消失，原文若有編號就沿用。
-- 規範文字照抄，不改寫。
+- 規範文字照抄，不改寫。唯一例外：遮蔽個資（見上方隱私規則）。
+- 讀完先在對話中列出規範內的個資種類與位置（不要寫進檔案），之後所有輸出都要遮蔽。可用 `${CLAUDE_SKILL_DIR}/scripts/pii_check.py <規範檔>` 輔助找出疑似個資。
 - 一項常含好幾個條件（「支援 SNMPv3 與 Syslog，且可同時 8 人登入」是三個），逐一拆開查證。
 - 同資料夾若有過去的達標文件，先看它的寫法。
 
@@ -54,7 +71,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf>
 ```json
 {
   "title": "Example Corp RackServer X200 開標規範達標佐證",
-  "basis": "範例伺服器開標規範.docx",
+  "basis": "開標規範",
   "docs": {
     "DS": {
       "file": "X200_Datasheet.pdf",
@@ -82,7 +99,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf>
 ## 5. 產生並檢查
 
 ```bash
-uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<案名>_達標佐證.pdf"
+uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<通用案名>_達標佐證.pdf" --deny "機關名,廠商名"
 ```
 
 腳本會一次列出所有錯誤（字串找不到、頁碼超出、標符合卻沒佐證等）。修正 `spec.json`，不要為了通過而刪掉佐證。
