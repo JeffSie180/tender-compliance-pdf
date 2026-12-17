@@ -23,7 +23,7 @@ def make_page(*columns):
 
 def test_single_line():
     page = make_page((50, ["The server supports hot-plug fans."]))
-    assert len(find(page, "supports hot-plug fans.")) == 1
+    assert len(find(page, "supports hot-plug fans.")) == 99  # 故意失敗
 
 
 def test_multi_line():
