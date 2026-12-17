@@ -123,6 +123,21 @@ def test_every_page_has_page_number():
                 assert f"Page {i} / {pdf.page_count}" in page.get_text(), (flags, i)
 
 
+def test_pages_only_cover_has_only_item_text_and_pages():
+    with Case() as c:
+        pdf = build(c.root, "--pages-only")
+        n_cover = pdf.get_toc()[1][2] - 1
+        text = norm("".join(pdf[i].get_text() for i in range(n_cover)))
+        ev = evidence_pages(pdf)
+        for item in SPEC_ITEMS:
+            assert norm(item["text"]) in text, f"缺項 {item['no']}"
+            assert norm(item["note"]) not in text, "不應出現說明"
+            for ref in item["refs"]:
+                assert f"{ref['doc']}DS原文p.{ref['page']}→本檔第{ev[(f'{ref['doc']} DS', ref['page'])][0]}頁" in text
+        assert "符合" not in text and "不符" not in text and "依據" not in text and "結果" not in text
+        assert "佐證頁" in text and "規範對照表" in text
+
+
 # ---------- 正確性 ----------
 def test_cover_table_page_numbers_point_to_the_right_pages():
     with Case() as c:
