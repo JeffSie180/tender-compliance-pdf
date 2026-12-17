@@ -4,7 +4,7 @@
 
 它讀開標規範，逐項找原廠文件，在原文標出對應的規範項次，最後產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**2.2.0**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**2.2.1**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## ⚠️ 隱私與去識別化
 
@@ -37,7 +37,7 @@ uv run -q --with pymupdf python -I skills/tender-compliance-pdf/scripts/pii_chec
 1. `<案名>_達標佐證.pdf`
 2. `原廠文件/`，內含下載的原廠 PDF 和 `spec.json`
 
-PDF 有兩種版本：
+PDF 有三種版本：
 
 | 版本 | 指令選項 | 內容 | 用途 |
 |---|---|---|---|
@@ -105,6 +105,7 @@ claude plugin install tender-compliance-pdf@tender-compliance-pdf
 3. Claude 下載原廠文件到 `原廠文件/`。官網擋自動下載時，Claude 會改用公開鏡像，或請你自行下載。
 4. Claude 逐項查證，寫 `原廠文件/spec.json`，產生 PDF。
 5. Claude 回報幾項符合、部分佐證、不符，並列出它代選的料件和非官網來源。
+6. 要交給審查方時，告訴 Claude「產生對外版」。Claude 會加上 `--external`，產生沒有說明與備註的 PDF。
 
 ### 修改結果
 
@@ -136,7 +137,7 @@ claude plugin install tender-compliance-pdf@tender-compliance-pdf
 ## 限制
 
 - 「符合」由 Claude 依原文判斷。腳本只確認標注的字串存在，不確認它的意思。投標前請人工核對每一項。
-- 原廠官網若擋自動下載，Claude 不會偽裝或繞過。來源會列在對照表。
+- 原廠官網若擋自動下載，Claude 不會偽裝或繞過。來源會列在內部版的對照表。對外版不含文件來源，請另外保存。
 - 原廠文件的著作權屬於各原廠。本 repo 不含任何原廠文件。
 
 ## 授權
