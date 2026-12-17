@@ -26,6 +26,23 @@ th {background-color: #eee;} .ok {color: #0a7a2a;} .ng {color: #c00000;} .pt {co
 """
 
 
+def find(page, needle):
+    """找原文位置。跨行的片語 search_for 找不到，改用逐字比對，並依行回傳多個框。"""
+    if hits := page.search_for(needle):
+        return hits
+    toks = needle.split()
+    words = page.get_text("words", sort=True)
+    out = []
+    for i in range(len(words) - len(toks) + 1):
+        if [w[4] for w in words[i:i + len(toks)]] == toks:
+            lines = {}
+            for w in words[i:i + len(toks)]:
+                r = lines.setdefault((w[5], w[6]), pymupdf.Rect(w[:4]))
+                r.include_rect(pymupdf.Rect(w[:4]))
+            out += list(lines.values())
+    return out
+
+
 def validate(spec, src):
     """回傳所有錯誤，讓使用者一次修完。"""
     errors = []
@@ -50,7 +67,7 @@ def validate(spec, src):
                 errors.append(f"{where}: highlight 是空的")
             else:
                 page = src[ref["doc"]][ref["page"] - 1]
-                errors += [f"{where}: 找不到 {t!r}" for t in ref["highlight"] if not page.search_for(t)]
+                errors += [f"{where}: 找不到 {t!r}" for t in ref["highlight"] if not find(page, t)]
     return errors
 
 
@@ -127,7 +144,7 @@ def add_evidence(out, spec, src, key, marks, texts):
             text(18, y + 13 * (j + 1) - 1, line, 10, (0, 0, 0))
         first = None
         for needle in needles:
-            for hit in page.search_for(needle):
+            for hit in find(page, needle):
                 hit += (0, band, 0, band)
                 new.draw_rect(hit, color=RED, fill=YELLOW, width=0.6, fill_opacity=0.35)
                 text(3, hit.y1 - 1, f"[{no}]", 8, RED)

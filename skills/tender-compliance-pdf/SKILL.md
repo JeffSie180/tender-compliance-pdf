@@ -94,7 +94,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf>
 ```
 
 - `page` 是 PDF 實際頁序（`grep_pdf.py` 印的頁碼），可能與頁尾印的頁碼不同。
-- `highlight` 照抄原文，挑能單獨看懂的完整片語。該頁每個相同字串都會被標注，太短的字會標到不相干的地方。
+- `highlight` 照抄原文，挑能單獨看懂的完整片語。片語可以跨行，整句照抄即可，不必拆成多段。該頁每個相同字串都會被標注，太短的字會標到不相干的地方。
 
 ## 5. 產生並檢查
 

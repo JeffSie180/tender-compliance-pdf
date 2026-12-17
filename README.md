@@ -4,7 +4,7 @@
 
 它讀開標規範，逐項找原廠文件，在原文標出對應的規範項次，最後產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**2.2.2**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**2.3.0**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## ⚠️ 隱私與去識別化
 
@@ -128,7 +128,7 @@ claude plugin install tender-compliance-pdf@tender-compliance-pdf
 
 | 狀況 | 處理 |
 |---|---|
-| `build.py` 回報「找不到」某個字串 | `highlight` 要和原文一字不差。用 `grep_pdf.py --page N` 印出該頁，再複製原文。 |
+| `build.py` 回報「找不到」某個字串 | `highlight` 要和原文一字不差。跨行的句子可以整句寫，不必拆開。用 `grep_pdf.py --page N` 印出該頁，再複製原文。 |
 | `build.py` 回報頁碼超出 | `page` 是 PDF 實際頁序，不是頁尾印的頁碼。用 `grep_pdf.py` 確認。 |
 | 官網下載失敗 | 請 Claude 改用公開鏡像，或你自己下載後放進 `原廠文件/`。 |
 | 中文顯示成方塊 | 確認 `scripts/build.py` 第 9 行 `FONT` 的字型檔存在。非 macOS 要改這個路徑。 |
