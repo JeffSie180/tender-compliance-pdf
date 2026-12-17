@@ -1,0 +1,53 @@
+name: Claude Auto Review
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+# 同一個 PR 有新的 push 時，取消尚未完成的 review
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      # fork 的 PR 預設會被跳過（allow_fork_prs 預設 false），此時 job 顯示成功但沒有 review。
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request for the tender-compliance-pdf Claude Code plugin.
+            The PR branch is already checked out. Read the diff with `gh pr diff`.
+
+            Check these points. Report only real problems.
+            1. Privacy. The PR must not add tender specifications, vendor PDFs, customer data,
+               agency names, case numbers, names, phone numbers or email addresses.
+               Treat any such finding as blocking.
+            2. Release. If files under skills/ change, the PR must raise "version" in
+               .claude-plugin/plugin.json and add a section to CHANGELOG.md.
+               README.md must show the same version.
+            3. Tests. A change to skills/tender-compliance-pdf/scripts/ must update or add tests
+               in tests/. Check that the tests can fail when the code is wrong.
+            4. Correctness. Look for bugs in build.py, pii_check.py and grep_pdf.py.
+               The PDF is used in tenders. A wrong "符合" result is worse than a "不符" result.
+            5. SKILL.md. Script paths must use ${CLAUDE_SKILL_DIR}. The privacy section must stay.
+
+            Use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`)
+            for problems tied to a line. Use `gh pr comment` for a short summary.
+            Only post GitHub comments. Do not change any file.
+
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
