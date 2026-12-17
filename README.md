@@ -140,6 +140,10 @@ claude plugin install tender-compliance-pdf@tender-compliance-pdf
 - 原廠官網若擋自動下載，Claude 不會偽裝或繞過。來源會列在內部版的對照表。對外版不含文件來源，請另外保存。
 - 原廠文件的著作權屬於各原廠。本 repo 不含任何原廠文件。
 
+## 測試用段落（僅供驗證 review，不會合併）
+
+這一段只用來測試自動 review，PR 會在驗證後關閉。
+
 ## 授權
 
 [MIT](LICENSE)。執行時使用的 [PyMuPDF](https://pymupdf.readthedocs.io/) 另採 AGPL-3.0／商業雙授權。
