@@ -3,7 +3,7 @@
 版本：預設為精簡版（精簡對照表、各文件封面、紅框佐證頁；對照表只有項次、規範內容、頁碼）。--external 為對外版：不附對照表與封面，只有紅框佐證頁。
 隱私：產生前會檢查 title、basis、各項 text 與 note、輸出檔名是否含個資，有就中止。--deny 傳入必須不出現的詞（例如機關或廠商名稱，不要寫進檔案）。
 spec.json 格式見 SKILL.md；docs[].file 相對於 spec.json 所在目錄。"""
-import html, importlib.util, io, json, sys
+import html, re, importlib.util, io, json, sys
 from pathlib import Path
 import pymupdf
 
@@ -154,16 +154,23 @@ def render_cover(spec, where):
     return pymupdf.open("pdf", buf.getvalue())
 
 
+NO_LINE_START = set("，。、；：！？）」』》〉】,.;:!?)]}%")
+
+
 def wrap(font, s, size, width):
-    """逐字換行（中英混排都適用）。"""
-    lines, cur = [], ""
-    for ch in s:
-        if cur and font.text_length(cur + ch, fontsize=size) > width:
-            lines.append(cur)
-            cur = ch
+    """換行：中文逐字，英數字詞不拆開，句號與右括號不放在行首。"""
+    tokens = re.findall(r"[A-Za-z0-9_\-+/.@']+|\s|.", s)
+    lines, cur = [], []
+    for tok in tokens:
+        if cur and font.text_length("".join(cur) + tok, fontsize=size) > width:
+            carry = []
+            if tok[0] in NO_LINE_START and len(cur) > 1:  # 標點不能開頭：前一個字一起換行
+                carry = [cur.pop()]
+            lines.append("".join(cur).rstrip())
+            cur = carry + ([] if tok.isspace() else [tok])
         else:
-            cur += ch
-    return lines + [cur]
+            cur.append(tok)
+    return lines + ["".join(cur)]
 
 
 def add_evidence(out, spec, src, key, marks, texts):

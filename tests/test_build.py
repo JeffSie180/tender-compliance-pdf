@@ -233,6 +233,23 @@ def test_all_pages_same_width_even_when_source_pages_differ_in_size():
             assert any(abs(w[0] - f.x0) < 3 and abs(w[1] - f.y0) < 6 for w in words), f
 
 
+def test_red_box_wrap_keeps_english_words_whole_and_punctuation_off_line_start():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("build_mod", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    font = pymupdf.Font(fontfile=str(mod.FONT))
+    text = "能以Email 回報原廠與管理人員，且提供GUI/Web based 圖形介面，並保留資料。"
+    for width in range(60, 200, 7):  # 各種寬度都不能拆字或讓標點開頭
+        lines = mod.wrap(font, text, 10, width)
+        assert "".join(lines).replace(" ", "") == text.replace(" ", ""), (width, lines)
+        for word in ("Email", "GUI/Web", "based"):
+            assert not any(word in l for l in lines) or all(w in "".join(lines) for w in [word]), (width, lines)
+            joined = "\n".join(lines)
+            assert word in joined, (width, lines)  # 字沒有被換行拆開
+        assert not any(l and l[0] in "，。、；：" for l in lines), (width, lines)
+
+
 def test_source_documents_are_not_modified():
     with Case() as c:
         make_case(c.root)
