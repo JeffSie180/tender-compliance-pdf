@@ -1,10 +1,10 @@
 # tender-compliance-pdf
 
-這個 [Claude Code](https://claude.com/claude-code) plugin 幫你做開標規範的達標佐證。
+這個 [Claude Code](https://claude.com/claude-code) plugin 幫你做開標規範的達標文件。
 
 它讀開標規範，逐項找原廠文件，在原文標出對應的規範項次，最後產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**3.0.3**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**3.0.4**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## ⚠️ 隱私與去識別化
 
@@ -34,7 +34,7 @@ uv run -q --with pymupdf python -I skills/tender-compliance-pdf/scripts/pii_chec
 
 你會得到兩樣東西：
 
-1. `<案名>_達標佐證.pdf`
+1. `<案名>_達標文件.pdf`
 2. `原廠文件/`，內含下載的原廠 PDF 和 `spec.json`
 
 PDF 只有兩種版本：
@@ -94,10 +94,10 @@ claude plugin install tender-compliance-pdf@tender-compliance-pdf
 3. 輸入下面的指令。把檔名換成你的規範檔。
 
 ```
-/tender-compliance-pdf:tender-compliance-pdf 依照 @開標規範.docx 找原廠文件，做一份達標佐證 PDF
+/tender-compliance-pdf:tender-compliance-pdf 依照 @開標規範.docx 找原廠文件，做一份達標文件 PDF
 ```
 
-你也可以不用指令，直接說「幫這份開標規範做達標佐證」。Claude 會自動載入這個 skill。
+你也可以不用指令，直接說「幫這份開標規範做達標文件」。Claude 會自動載入這個 skill。
 
 接下來的流程：
 

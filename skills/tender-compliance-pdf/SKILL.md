@@ -1,11 +1,11 @@
 ---
 name: tender-compliance-pdf
-description: 依開標規範／招標規格（.docx、.doc、.pdf）逐項尋找並下載原廠文件（datasheet、QuickSpecs、user guide），在原文標注符合哪一項規範，統整成一份含規範對照表的達標佐證 PDF。Use when the user 要做「達標」「規格佐證」「規範對照」「投標附原廠型錄」，or asks to find vendor documents that prove a server, storage, switch or other product meets a tender spec, for any brand (HPE, NetApp, Dell, Cisco…), even if they do not say PDF. Not for drafting a new tender spec. Removes personal data (去識別化) from outputs and never sends it to external services.
+description: 依開標規範／招標規格（.docx、.doc、.pdf）逐項尋找並下載原廠文件（datasheet、QuickSpecs、user guide），在原文標注符合哪一項規範，統整成一份含規範對照表的達標文件 PDF。Use when the user 要做「達標」「規格佐證」「規範對照」「投標附原廠型錄」，or asks to find vendor documents that prove a server, storage, switch or other product meets a tender spec, for any brand (HPE, NetApp, Dell, Cisco…), even if they do not say PDF. Not for drafting a new tender spec. Removes personal data (去識別化) from outputs and never sends it to external services.
 ---
 
-# 開標規範達標佐證
+# 開標規範達標文件
 
-產出：`<案名>_達標佐證.pdf`（對照表 + 頂端有規範原文紅框、已標注的原廠引用頁），以及 `原廠文件/`（原檔 + `spec.json`）。
+產出：`<案名>_達標文件.pdf`（對照表 + 頂端有規範原文紅框、已標注的原廠引用頁），以及 `原廠文件/`（原檔 + `spec.json`）。
 
 這份 PDF 會被拿去投標審查，所以錯標「符合」比標「不符」嚴重得多。每個結論都要有原文撐著，撐不住就照實標示。
 
@@ -70,7 +70,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf>
 
 ```json
 {
-  "title": "Example Corp RackServer X200 開標規範達標佐證",
+  "title": "Example Corp RackServer X200 開標規範達標文件",
   "basis": "開標規範",
   "docs": {
     "DS": {
@@ -99,7 +99,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf>
 ## 5. 產生並檢查
 
 ```bash
-uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<通用案名>_達標佐證.pdf" --deny "機關名,廠商名"
+uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<通用案名>_達標文件.pdf" --deny "機關名,廠商名"
 ```
 
 只有兩種版本。預設是精簡版：對照表（項次、規範內容、頁碼）、各文件封面、紅框佐證頁。加 `--external` 是對外版：只有紅框佐證頁。結果、說明、文件版本不會印進 PDF，只存在 `spec.json`，要在回報中告訴使用者。使用者沒指定時，兩種都產生。

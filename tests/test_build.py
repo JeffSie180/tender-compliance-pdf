@@ -36,7 +36,7 @@ def make_case(root, items=None):
             for n, line in enumerate([lines] if isinstance(lines, str) else lines):
                 page.insert_text((50, 100 + 16 * n), line, fontsize=11)
         doc.save(root / f"{key}.pdf")
-    spec = {"title": "測試機種 達標佐證", "basis": "開標規範",
+    spec = {"title": "測試機種 達標文件", "basis": "開標規範",
             "docs": {k: {"file": f"{k}.pdf", "title": f"{k} Datasheet", "short": f"{k} DS", "version": "V1", "source": "測試"} for k in DOCS},
             "items": items if items is not None else SPEC_ITEMS}
     path = root / "spec.json"
