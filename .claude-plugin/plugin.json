@@ -1,7 +1,7 @@
 {
   "name": "tender-compliance-pdf",
   "description": "依開標規範逐項尋找原廠文件，在原文標注對應的規範項次，產生達標文件 PDF。",
-  "version": "3.0.8",
+  "version": "3.0.9",
   "author": { "name": "JeffSie180" },
   "license": "MIT",
   "keywords": ["tender", "compliance", "datasheet", "pdf"],

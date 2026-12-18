@@ -6,6 +6,13 @@
 - 次版本：新增功能或版面變更，舊的 `spec.json` 仍可使用。
 - 修正版本：只修正錯誤或文件。
 
+## 3.0.9（2026-12-18）
+
+### 文件
+- README 加入 Antigravity CLI：說明它讀 `~/.agents/skills` 與 `~/.gemini/config/skills`，安裝後用 `/skills reload` 載入。
+- 資訊來自官方文件，未在 Antigravity CLI 實測。
+- 腳本與輸出不變。
+
 ## 3.0.8（2026-12-18）
 
 ### 文件

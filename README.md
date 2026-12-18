@@ -2,7 +2,7 @@
 
 這個 skill 幫使用者做開標規範的達標文件。它讀開標規範。它逐項找原廠文件，在原文標出對應的規範項次。最後它產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**3.0.8**。變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**3.0.9**。變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 給 AI Agent：安裝步驟
 
@@ -20,7 +20,7 @@
 
    安裝後，請使用者重新啟動 Claude Code。
 
-   **其他 agent（Codex、OpenCode、OpenBot 等）：**
+   **其他 agent（Codex、OpenCode、OpenBot、Antigravity CLI 等）：**
 
    ```bash
    git clone https://github.com/JeffSie180/tender-compliance-pdf ~/src/tender-compliance-pdf
@@ -28,9 +28,9 @@
    ln -s ~/src/tender-compliance-pdf/skills/tender-compliance-pdf ~/.agents/skills/tender-compliance-pdf
    ```
 
-   如果 agent 不讀 `~/.agents/skills`，改放到它自己的 skill 資料夾。Codex 讀 `~/.agents/skills`。OpenCode 另外讀 `~/.config/opencode/skills`。符號連結無效時，改用 `cp -R` 複製整個 `skills/tender-compliance-pdf` 資料夾。
+   如果 agent 不讀 `~/.agents/skills`，改放到它自己的 skill 資料夾。Codex 讀 `~/.agents/skills`。OpenCode 另外讀 `~/.config/opencode/skills`。Antigravity CLI 讀 `~/.agents/skills`，也讀 `~/.gemini/config/skills`。符號連結無效時，改用 `cp -R` 複製整個 `skills/tender-compliance-pdf` 資料夾。
 
-3. 確認安裝成功。執行 `ls ~/.agents/skills/tender-compliance-pdf/SKILL.md`。Claude Code 改用 `claude plugin list`。
+3. 確認安裝成功。執行 `ls ~/.agents/skills/tender-compliance-pdf/SKILL.md`。Claude Code 改用 `claude plugin list`。Antigravity CLI 要先輸入 `/skills reload`，不必重新啟動。
 4. 使用前先讀 `SKILL.md`。第一章是隱私規則，必須遵守。
 5. `SKILL.md` 裡的 `${CLAUDE_SKILL_DIR}` 是 `SKILL.md` 所在的資料夾。只有 Claude Code 會自動替換它。
 6. 不要把案件資料、原廠 PDF 或規範原檔放進這個 repo。不要 force push。
@@ -121,7 +121,7 @@ PDF 不含判斷結果、說明、依據和文件版本。這些只記在 `spec.
 - agent 依原文判斷「符合」。腳本只確認標注的字串存在。腳本不確認字串的意思。投標前，使用者要人工核對每一項。
 - 官網若擋自動下載，agent 不會偽裝或繞過。文件來源與版本只記在 `spec.json`。請使用者另外保存。
 - 原廠文件的著作權屬於各原廠。本 repo 不含任何原廠文件。
-- 我只在 Claude Code 測試過。Codex、OpenCode、OpenBot 的資訊來自它們的官方文件。第一次使用，請先用假規範試跑。OpenBot 的 agent 預設以完整權限執行，且不逐步確認。請只在可信任的資料夾使用。
+- 我只在 Claude Code 測試過。Codex、OpenCode、OpenBot、Antigravity CLI 的資訊來自它們的官方文件。第一次使用，請先用假規範試跑。OpenBot 的 agent 預設以完整權限執行，且不逐步確認。請只在可信任的資料夾使用。
 
 ## 授權
 
