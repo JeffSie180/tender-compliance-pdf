@@ -70,9 +70,10 @@ def subset_font(src, chars, out):
         font = TTFont(str(src))
     opts = subset.Options()
     opts.layout_features = []  # 不留 GSUB 字形替換：Story 排版時它會把部分數字換成私用區字形
-    opts.name_IDs = []
     opts.notdef_outline = True
-    opts.hinting = False
+    # 必須保留字形編號。Noto CJK 是 CID-keyed CFF，MuPDF 嵌入時把字形編號當 CID 用，
+    # 子集化後重新編號會讓每個字都指到別的字形，漢字整個畫不出來（文字抽取仍正常，容易漏看）
+    opts.retain_gids = True
     sub = subset.Subsetter(opts)
     sub.populate(text=chars)
     sub.subset(font)
