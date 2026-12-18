@@ -86,7 +86,7 @@ class Case:
 def build(root, *flags, items=None):
     r, pdf = run(root, make_case(root, items), *flags)
     assert r.returncode == 0, r.stderr + r.stdout
-    return pymupdf.open(pdf)
+    return pymupdf.open("pdf", Path(pdf).read_bytes())  # 讀進記憶體，不鎖檔。Windows 上開著的檔案不能被下一次 build 覆寫或刪除
 
 
 # ---------- 完整性 ----------
@@ -124,7 +124,7 @@ def test_cover_table_lists_every_item_with_only_item_text_and_pages():
             assert norm(item["text"]) in text, f"缺項 {item['no']}: 實際文字 {text[:400]!r}"
             assert norm(item["note"]) not in text, "不應出現說明"
             for ref in item["refs"]:
-                assert f"p.{ev[(f'{ref['doc']} DS', ref['page'])][0]}" in text
+                assert re.search(loose(f"p.{ev[(f'{ref['doc']} DS', ref['page'])][0]}"), text), (item["no"], text[:300])
         assert "符合" not in text and "不符" not in text and "依據" not in text and "結果" not in text
         assert "頁碼" in text and "規範對照表" in text
         assert "原文" not in text and "本檔第" not in text and "→" not in text
@@ -330,5 +330,5 @@ if __name__ == "__main__":
             print("PASS", name)
         except Exception as e:  # noqa: BLE001
             failed += 1
-            print("FAIL", name, "-", str(e)[:200])
+            print("FAIL", name, "-", str(e)[-600:])
     sys.exit(1 if failed else 0)
