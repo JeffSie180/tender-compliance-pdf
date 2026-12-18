@@ -133,9 +133,11 @@ def test_pages_only_cover_has_only_item_text_and_pages():
             assert norm(item["text"]) in text, f"缺項 {item['no']}"
             assert norm(item["note"]) not in text, "不應出現說明"
             for ref in item["refs"]:
-                assert f"{ref['doc']}DS原文p.{ref['page']}→本檔第{ev[(f'{ref['doc']} DS', ref['page'])][0]}頁" in text
+                assert f"{ref['doc']}DSp.{ev[(f'{ref['doc']} DS', ref['page'])][0]}" in text
         assert "符合" not in text and "不符" not in text and "依據" not in text and "結果" not in text
         assert "佐證頁" in text and "規範對照表" in text
+        assert "原文" not in text and "本檔第" not in text and "→" not in text  # 不含原文頁碼，頁碼寫成 p.N
+        assert "引用原廠文件" not in text and "ADatasheet" not in text  # 不附引用原廠文件清單
 
 
 # ---------- 正確性 ----------

@@ -1,6 +1,6 @@
 """規範達標佐證 PDF：封面對照表 + 原廠文件引用頁（螢光標注 + 規範項次標籤）。
 用法: uv run --with pymupdf python -I build.py <spec.json> <輸出.pdf> [--deny 詞1,詞2] [--allow-pii] [--no-cover] [--external] [--pages-only]
-版本：預設含對照表與原廠封面（內部複核版）。--no-cover 不附對照表。--pages-only 對照表只留項次、規範內容、佐證頁（不含結果、說明、依據）。--external 對外版：不附對照表與封面，只有紅框佐證頁（說明欄的備註不會出現）。
+版本：預設含對照表與原廠封面（內部複核版）。--no-cover 不附對照表。--pages-only 對照表只留項次、規範內容、佐證頁（寫成「文件簡稱 p.本檔頁碼」，不含結果、說明、依據、原文頁碼，也不附引用原廠文件清單）。--external 對外版：不附對照表與封面，只有紅框佐證頁（說明欄的備註不會出現）。
 隱私：產生前會檢查 title、basis、各項 text 與 note、輸出檔名是否含個資，有就中止。--deny 傳入必須不出現的詞（例如機關或廠商名稱，不要寫進檔案）。
 spec.json 格式見 SKILL.md；docs[].file 相對於 spec.json 所在目錄。"""
 import html, importlib.util, io, json, sys
@@ -137,8 +137,10 @@ def render_cover(spec, where, pages_only=False):
     def pages(item):
         return "；".join(f"{e(docs[r['doc']]['short'])} 原文 p.{r['page']} → 本檔第{where[(r['doc'], r['page'])]}頁" for r in item["refs"])
 
-    if pages_only:  # 只留項次、規範內容、佐證頁：不含結果、說明、依據
-        rows = "".join(f"<tr><td>{item['no']}</td><td>{e(item['text'])}</td><td>{pages(item)}</td></tr>" for item in spec["items"])
+    if pages_only:  # 只留項次、規範內容、佐證頁（「文件簡稱 p.本檔頁碼」）：不含結果、說明、依據、原文頁碼、引用原廠文件
+        def short_pages(item):
+            return "；".join(f"{e(docs[r['doc']]['short'])} p.{where[(r['doc'], r['page'])]}" for r in item["refs"])
+        rows = "".join(f"<tr><td>{item['no']}</td><td>{e(item['text'])}</td><td>{short_pages(item)}</td></tr>" for item in spec["items"])
         head, intro = "<th>項次</th><th>規範內容</th><th>佐證頁</th>", ""
     else:
         rows = "".join(
@@ -151,12 +153,12 @@ def render_cover(spec, where, pages_only=False):
     doc_rows = "".join(
         f"<tr><td>{e(d['short'])}</td><td>{e(d['title'])}</td><td>{e(d['version'])}</td><td>{e(d['source'])}</td></tr>"
         for d in docs.values())
+    doc_section = "" if pages_only else f"<h2>引用原廠文件</h2><table><tr><th>簡稱</th><th>文件</th><th>版本</th><th>取得來源</th></tr>{doc_rows}</table>"
     body = f"""<h1>{e(spec['title'])}</h1>
 {intro}
 <h2>規範對照表</h2>
 <table><tr>{head}</tr>{rows}</table>
-<h2>引用原廠文件</h2>
-<table><tr><th>簡稱</th><th>文件</th><th>版本</th><th>取得來源</th></tr>{doc_rows}</table>"""
+{doc_section}"""
     story = pymupdf.Story(html=body, user_css=CSS, archive=pymupdf.Archive(str(FONT.parent)))
     buf = io.BytesIO()
     writer = pymupdf.DocumentWriter(buf)
