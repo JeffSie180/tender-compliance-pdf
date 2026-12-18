@@ -1,15 +1,15 @@
 # tender-compliance-pdf
 
-這個 skill 幫你做開標規範的達標文件。它讀開標規範，逐項找原廠文件，在原文標出對應的規範項次，最後產生一份 PDF。不限品牌，不限產品類型。
+這個 skill 幫使用者做開標規範的達標文件。它讀開標規範。它逐項找原廠文件，在原文標出對應的規範項次。最後它產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**3.0.7**。變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**3.0.8**。變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 給 AI Agent：安裝步驟
 
-如果你是 AI agent，而且使用者要你安裝這個 skill，照下列步驟做。每個步驟執行前，先告訴使用者你要做什麼。
+這一節的讀者是 AI agent。使用者要求安裝這個 skill 時，照下列步驟做。每個步驟執行前，先告訴使用者要做什麼。
 
-1. 執行 `uv --version`。如果找不到 `uv`，請使用者安裝（<https://docs.astral.sh/uv/>）。不要自己安裝。
-2. 依你的環境選一種安裝方式。
+1. 執行 `uv --version`。找不到 `uv` 時，請使用者安裝（<https://docs.astral.sh/uv/>）。不要自己安裝。
+2. 依 agent 的環境，選一種安裝方式。
 
    **Claude Code：**
 
@@ -28,26 +28,26 @@
    ln -s ~/src/tender-compliance-pdf/skills/tender-compliance-pdf ~/.agents/skills/tender-compliance-pdf
    ```
 
-   如果你的 agent 不讀 `~/.agents/skills`，改放到它自己的 skill 資料夾。Codex 讀 `~/.agents/skills`。OpenCode 另外讀 `~/.config/opencode/skills`。如果符號連結無效，改用 `cp -R` 複製整個 `skills/tender-compliance-pdf` 資料夾。
+   如果 agent 不讀 `~/.agents/skills`，改放到它自己的 skill 資料夾。Codex 讀 `~/.agents/skills`。OpenCode 另外讀 `~/.config/opencode/skills`。符號連結無效時，改用 `cp -R` 複製整個 `skills/tender-compliance-pdf` 資料夾。
 
-3. 確認安裝成功：`ls ~/.agents/skills/tender-compliance-pdf/SKILL.md`。Claude Code 改用 `claude plugin list`。
+3. 確認安裝成功。執行 `ls ~/.agents/skills/tender-compliance-pdf/SKILL.md`。Claude Code 改用 `claude plugin list`。
 4. 使用前先讀 `SKILL.md`。第一章是隱私規則，必須遵守。
 5. `SKILL.md` 裡的 `${CLAUDE_SKILL_DIR}` 是 `SKILL.md` 所在的資料夾。只有 Claude Code 會自動替換它。
 6. 不要把案件資料、原廠 PDF 或規範原檔放進這個 repo。不要 force push。
 
 ## ⚠️ 隱私與去識別化
 
-開標規範常含個人資料與機密。原則：個資不離開你的電腦，也不進入 PDF。
+開標規範常含個人資料與機密。原則：個資不離開使用者的電腦，也不進入 PDF。
 
 - **不外送。** 搜尋和下載時只用廠牌、型號、技術名詞、文件編號。不送機關名、案名、案號、人名、預算或規範原文。
 - **不寫入。** `spec.json`、PDF、輸出檔名都不得含個資。用「〔已遮蔽〕」或通用代稱取代。
-- **自動檢查。** `build.py` 產生 PDF 前會檢查，發現疑似個資就中止。用 `--deny "機關名,廠商名"` 指定一定不能出現的詞。這些詞只寫在指令裡，不存進檔案。
+- **自動檢查。** `build.py` 產生 PDF 前會檢查。發現疑似個資就中止。用 `--deny "機關名,廠商名"` 指定一定不能出現的詞。這些詞只寫在指令裡，不存進檔案。
 - **規範原檔不複製。** 不放進輸出資料夾，也不放進 repo。
 
 限制：
 
-- 自動檢查只做規則比對，會漏抓沒有標籤的姓名和機關名稱。**交付前請自己重讀對照表。**
-- 規範內容仍會進入你和 AI agent 的對話，由模型供應商處理。機密規範請先確認使用條款與公司規定。
+- 自動檢查只做規則比對，會漏抓沒有標籤的姓名和機關名稱。**交付前，使用者要自己重讀對照表。**
+- 規範內容仍會進入使用者和 agent 的對話。模型供應商會處理這些內容。機密規範請先確認使用條款與公司規定。
 - 單獨檢查任何檔案：`uv run -q --with pymupdf python -I skills/tender-compliance-pdf/scripts/pii_check.py <檔案>`
 
 ## 產出
@@ -62,55 +62,66 @@ PDF 有兩種版本：
 | 精簡版（預設） | 無 | 對照表（項次、規範內容、頁碼）、各文件封面、紅框佐證頁 |
 | 對外版 | `--external` | 只有紅框佐證頁 |
 
-PDF 不含判斷結果、說明、依據和文件版本。這些只記在 `spec.json`，由 agent 在對話中回報。
+PDF 不含判斷結果、說明、依據和文件版本。這些只記在 `spec.json`。agent 在對話中回報這些內容。
 
-佐證頁的格式：頂端紅框寫規範原文，紅線連到原文中的黃底標注。同一頁對應多項時，紅框由上往下疊。頁面依項次排序，每頁左下角有「Page N / 總頁數」，也有書籤。
+佐證頁的格式：
 
-你可以編輯 `spec.json`，再請 agent 重新產生 PDF，不必重做查證。欄位說明在 [SKILL.md](skills/tender-compliance-pdf/SKILL.md) 第 4 節。
+- 頂端紅框寫規範原文。
+- 紅線連到原文中的黃底標注。
+- 同一頁對應多項時，紅框由上往下疊。
+- 頁面依項次排序。
+- 每頁左下角有「Page N / 總頁數」。
+- 每份 PDF 有書籤。
+
+使用者可以編輯 `spec.json`，再請 agent 重新產生 PDF。不必重做查證。欄位說明在 [SKILL.md](skills/tender-compliance-pdf/SKILL.md) 第 4 節。
 
 ## 需求
 
-- macOS。字型使用 `/System/Library/Fonts/Supplemental/Arial Unicode.ttf`，轉換 .docx 和 .doc 使用 `textutil`。
+- macOS。字型使用 `/System/Library/Fonts/Supplemental/Arial Unicode.ttf`。.docx 和 .doc 的轉換使用 `textutil`。
 - [uv](https://docs.astral.sh/uv/)。執行時自動取得 PyMuPDF。
 - 可上網。
 - Claude Code 2.1.275 或更新版本（只在用 Claude Code 時需要）。
 
 ## 安裝與更新（使用者）
 
-安裝：在 Claude Code 輸入 `/plugin install tender-compliance-pdf --marketplace JeffSie180/tender-compliance-pdf`，或執行「給 AI Agent」一節的指令。
+安裝：在 Claude Code 輸入 `/plugin install tender-compliance-pdf --marketplace JeffSie180/tender-compliance-pdf`。也可以請 agent 照「給 AI Agent」一節安裝。
 
 更新：第三方 marketplace 預設不會自動更新。擇一：
 
 - 輸入 `/plugin`，選 **Marketplaces**，選 `tender-compliance-pdf`，開啟 auto-update。
 - 執行 `claude plugin update tender-compliance-pdf@tender-compliance-pdf`。
 
-更新後請重新啟動 Claude Code。用 `git clone` 安裝的，在 clone 資料夾執行 `git pull`。
+更新後，請重新啟動 Claude Code。用 `git clone` 安裝的，在 clone 資料夾執行 `git pull`。
 
 ## 使用
 
-1. 把開標規範（.docx、.doc 或 .pdf）放進一個資料夾，在該資料夾開啟 agent。
-2. 輸入：`/tender-compliance-pdf:tender-compliance-pdf 依照 @開標規範.docx 找原廠文件，做一份達標文件 PDF`。也可以直接說「幫這份開標規範做達標文件」。
-3. agent 讀規範並編項次。規範沒寫型號時，它會問你。
-4. agent 下載原廠文件，逐項查證，寫 `spec.json`，產生 PDF。
-5. agent 回報幾項符合、部分佐證、不符，以及它代選的料件和非官網來源。
-6. 要對外版，告訴它「產生對外版」。
+1. 把開標規範（.docx、.doc 或 .pdf）放進一個資料夾。
+2. 在該資料夾開啟 agent。
+3. 輸入：`/tender-compliance-pdf:tender-compliance-pdf 依照 @開標規範.docx 找原廠文件，做一份達標文件 PDF`。也可以直接說「幫這份開標規範做達標文件」。
+4. agent 讀規範並編項次。
+5. 規範沒寫型號時，agent 會問使用者。請回答型號。
+6. agent 下載原廠文件。
+7. agent 逐項查證，寫 `spec.json`。
+8. agent 產生 PDF。
+9. agent 回報幾項符合、部分佐證、不符。它也回報代選的料件和非官網來源。
+10. 要對外版時，告訴 agent「產生對外版」。
 
 ## 疑難排解
 
 | 狀況 | 處理 |
 |---|---|
-| 回報「找不到」某個字串 | `highlight` 要和原文一字不差。用 `grep_pdf.py --page N` 印出該頁再複製。 |
+| 回報「找不到」某個字串 | `highlight` 要和原文一字不差。用 `grep_pdf.py --page N` 印出該頁，再複製原文。 |
 | 回報頁碼超出 | `page` 是 PDF 實際頁序，不是頁尾印的頁碼。 |
-| 官網下載失敗 | 請 agent 改用公開鏡像，或自己下載後放進 `原廠文件/`。 |
+| 官網下載失敗 | 請 agent 改用公開鏡像。或由使用者自行下載，放進 `原廠文件/`。 |
 | 中文顯示成方塊 | 確認 `scripts/build.py` 第 9 行 `FONT` 的檔案存在。非 macOS 要改路徑。 |
 | 更新後沒有變化 | 重新啟動 Claude Code，用 `/plugin` 檢查版本。 |
 
 ## 限制
 
-- 「符合」由 AI 依原文判斷。腳本只確認標注的字串存在，不確認意思。投標前請人工核對每一項。
-- 官網若擋自動下載，agent 不會偽裝或繞過。文件來源與版本只記在 `spec.json`，請另外保存。
+- agent 依原文判斷「符合」。腳本只確認標注的字串存在。腳本不確認字串的意思。投標前，使用者要人工核對每一項。
+- 官網若擋自動下載，agent 不會偽裝或繞過。文件來源與版本只記在 `spec.json`。請使用者另外保存。
 - 原廠文件的著作權屬於各原廠。本 repo 不含任何原廠文件。
-- 我只在 Claude Code 測試過。Codex、OpenCode、OpenBot 的資訊來自它們的官方文件，第一次使用請先用假規範試跑。OpenBot 的 agent 預設以完整權限且不逐步確認，請只在可信任的資料夾使用。
+- 我只在 Claude Code 測試過。Codex、OpenCode、OpenBot 的資訊來自它們的官方文件。第一次使用，請先用假規範試跑。OpenBot 的 agent 預設以完整權限執行，且不逐步確認。請只在可信任的資料夾使用。
 
 ## 授權
 
