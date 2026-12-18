@@ -102,7 +102,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf>
 uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<通用案名>_達標佐證.pdf" --deny "機關名,廠商名"
 ```
 
-預設產生內部複核版（含對照表與備註）。交給審查方時加 `--external`：只有紅框佐證頁，不含說明與備註。只想去掉對照表時加 `--no-cover`。內部版與對外版都產生，交付前先問使用者要哪一種。
+只有兩種版本。預設是精簡版：對照表（項次、規範內容、頁碼）、各文件封面、紅框佐證頁。加 `--external` 是對外版：只有紅框佐證頁。結果、說明、文件版本不會印進 PDF，只存在 `spec.json`，要在回報中告訴使用者。使用者沒指定時，兩種都產生。
 
 佐證頁依項次排序，每頁頂端是規範原文紅框。一頁被多項引用時只出現一次。腳本結尾會印出引用頁數與共用頁數。引用頁要精簡：每項選最能證明的 1 至 2 頁，不要為了補強重複引用。
 

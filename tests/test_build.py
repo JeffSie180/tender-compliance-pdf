@@ -105,27 +105,9 @@ def test_internal_has_cover_table_and_vendor_covers():
         assert pdf.page_count == pdf.get_toc()[1][2] - 1 + 2 + 4  # 對照表 + 2 封面 + 4 引用頁
 
 
-def test_cover_table_lists_every_item_status_and_note():
+def test_cover_table_lists_every_item_with_only_item_text_and_pages():
     with Case() as c:
         pdf = build(c.root)
-        text = norm("".join(pdf[i].get_text() for i in range(pdf.get_toc()[1][2] - 1)))
-        for item in SPEC_ITEMS:
-            assert norm(item["text"]) in text, f"對照表缺項 {item['no']}"
-            assert item["status"] in text and norm(item["note"]) in text
-        assert norm("A Datasheet") in text and norm("B Datasheet") in text  # 引用文件清單
-
-
-def test_every_page_has_page_number():
-    with Case() as c:
-        for flags in ([], ["--external"], ["--no-cover"]):
-            pdf = build(c.root, *flags)
-            for i, page in enumerate(pdf, 1):
-                assert f"Page {i} / {pdf.page_count}" in page.get_text(), (flags, i)
-
-
-def test_pages_only_cover_has_only_item_text_and_pages():
-    with Case() as c:
-        pdf = build(c.root, "--pages-only")
         n_cover = pdf.get_toc()[1][2] - 1
         text = norm("".join(pdf[i].get_text() for i in range(n_cover)))
         ev = evidence_pages(pdf)
@@ -136,8 +118,16 @@ def test_pages_only_cover_has_only_item_text_and_pages():
                 assert f"p.{ev[(f'{ref['doc']} DS', ref['page'])][0]}" in text
         assert "符合" not in text and "不符" not in text and "依據" not in text and "結果" not in text
         assert "頁碼" in text and "規範對照表" in text
-        assert "原文" not in text and "本檔第" not in text and "→" not in text  # 不含原文頁碼，頁碼寫成 p.N
-        assert "引用原廠文件" not in text and "ADatasheet" not in text  # 不附引用原廠文件清單
+        assert "原文" not in text and "本檔第" not in text and "→" not in text
+        assert "引用原廠文件" not in text and "ADatasheet" not in text
+
+
+def test_every_page_has_page_number():
+    with Case() as c:
+        for flags in ([], ["--external"]):
+            pdf = build(c.root, *flags)
+            for i, page in enumerate(pdf, 1):
+                assert f"Page {i} / {pdf.page_count}" in page.get_text(), (flags, i)
 
 
 # ---------- 正確性 ----------
@@ -146,11 +136,10 @@ def test_cover_table_page_numbers_point_to_the_right_pages():
         pdf = build(c.root)
         ev = evidence_pages(pdf)
         n_cover = pdf.get_toc()[1][2] - 1
-        text = norm("".join(pdf[i].get_text() for i in range(n_cover)))
+        lines = [norm(l) for i in range(n_cover) for l in pdf[i].get_text().split("\n")]
         for item in SPEC_ITEMS:
-            for ref in item["refs"]:
-                page_no = ev[(f"{ref['doc']} DS", ref["page"])][0]
-                assert f"{ref['doc']}DS原文p.{ref['page']}→本檔第{page_no}頁" in text, (item["no"], ref)
+            want = "；".join(f"p.{ev[(f'{r['doc']} DS', r['page'])][0]}" for r in item["refs"])
+            assert any(want in l for l in lines), (item["no"], want)
 
 
 def test_evidence_page_shows_source_content_and_spec_text():
@@ -199,14 +188,13 @@ def test_bookmarks_point_to_their_own_pages():
             assert f"{no}. " in pdf[page - 1].get_text()
 
 
-def test_external_hides_notes_and_internal_shows_them():
+def test_external_has_no_table_no_covers_and_no_notes():
     with Case() as c:
-        ext = "".join(p.get_text() for p in build(c.root, "--external"))
-        assert not any(n in ext for n in ("NOTE-ONE", "NOTE-TWO", "NOTE-THREE", "NOTE-FIVE"))
-        assert "Alpha cover page" not in ext and "Bravo cover page" not in ext  # 對外版沒有原廠封面
-        no_cover = build(c.root, "--no-cover")
-        assert "規範對照表" not in "".join(p.get_text() for p in no_cover)
-        assert no_cover.page_count > build(c.root, "--external").page_count  # 還保留封面
+        ext = build(c.root, "--external")
+        text = "".join(p.get_text() for p in ext)
+        assert not any(n in text for n in ("NOTE-ONE", "NOTE-TWO", "NOTE-THREE", "NOTE-FIVE"))
+        assert "規範對照表" not in text and "Alpha cover page" not in text and "Bravo cover page" not in text
+        assert ext.page_count < build(c.root).page_count
 
 
 def test_source_documents_are_not_modified():
