@@ -135,7 +135,7 @@ def test_pages_only_cover_has_only_item_text_and_pages():
             for ref in item["refs"]:
                 assert f"p.{ev[(f'{ref['doc']} DS', ref['page'])][0]}" in text
         assert "符合" not in text and "不符" not in text and "依據" not in text and "結果" not in text
-        assert "佐證頁" in text and "規範對照表" in text
+        assert "頁碼" in text and "規範對照表" in text
         assert "原文" not in text and "本檔第" not in text and "→" not in text  # 不含原文頁碼，頁碼寫成 p.N
         assert "引用原廠文件" not in text and "ADatasheet" not in text  # 不附引用原廠文件清單
 
