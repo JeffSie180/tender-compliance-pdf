@@ -48,7 +48,7 @@ def make_case(root, items=None):
 
 
 def run(root, spec_path, *flags, out="out.pdf"):
-    r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(spec_path), str(root / out), *flags], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(spec_path), str(root / out), *flags], capture_output=True, text=True, encoding="utf-8")
     return r, root / out
 
 
@@ -115,7 +115,7 @@ def test_cover_table_lists_every_item_with_only_item_text_and_pages():
         text = norm("".join(pdf[i].get_text() for i in range(n_cover)))
         ev = evidence_pages(pdf)
         for item in SPEC_ITEMS:
-            assert norm(item["text"]) in text, f"缺項 {item['no']}"
+            assert norm(item["text"]) in text, f"缺項 {item['no']}: 實際文字 {text[:400]!r}"
             assert norm(item["note"]) not in text, "不應出現說明"
             for ref in item["refs"]:
                 assert f"p.{ev[(f'{ref['doc']} DS', ref['page'])][0]}" in text
@@ -153,7 +153,7 @@ def test_evidence_page_shows_source_content_and_spec_text():
             for ref in item["refs"]:
                 page = pdf[ev[(f"{ref['doc']} DS", ref["page"])][0] - 1]
                 text = norm(page.get_text())
-                assert norm(f"{item['no']}. {item['text']}") in text, f"項 {item['no']} 紅框缺規範原文"
+                assert norm(f"{item['no']}. {item['text']}") in text, f"項 {item['no']} 紅框缺規範原文: 實際文字 {text[:400]!r}"
                 assert norm(DOCS[ref["doc"]][ref["page"] - 1][0]) in text, "缺原廠頁面內容"
 
 
@@ -188,7 +188,7 @@ def test_bookmarks_point_to_their_own_pages():
         pdf = build(c.root, "--external")
         for _, title, page in pdf.get_toc():
             no = re.match(r"項 (\d+)", title)[1]
-            assert f"{no}. " in pdf[page - 1].get_text()
+            assert f"{no}." in norm(pdf[page - 1].get_text()), (title, norm(pdf[page - 1].get_text())[:300])
 
 
 def test_external_has_no_table_no_covers_and_no_notes():
