@@ -4,7 +4,7 @@
 
 它讀開標規範，逐項找原廠文件，在原文標出對應的規範項次，最後產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**3.0.4**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**3.0.5**。各版本的變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## ⚠️ 隱私與去識別化
 
@@ -117,13 +117,34 @@ claude plugin install tender-compliance-pdf@tender-compliance-pdf
 
 ## 用其他 agent 使用
 
-這個 skill 是一份指示加兩支腳本，不綁定特定 agent。agent 需要能執行 shell、讀寫檔案、上網。
+這個 skill 符合 [Agent Skills 規格](https://agentskills.io/specification)：一個資料夾加 `SKILL.md`。Codex、OpenCode、[OpenBot](https://github.com/openbot-hub/openbot) 和其他支援這個規格的 agent 都能讀。agent 需要能執行 shell、讀寫檔案、上網。
 
-1. 複製這個 repo。
-2. 把 [SKILL.md](skills/tender-compliance-pdf/SKILL.md) 的內容放進 agent 的 system prompt。
-3. 把 `SKILL.md` 內的 `${CLAUDE_SKILL_DIR}` 全部改成 `skills/tender-compliance-pdf` 的實際路徑。
+安裝一次，多個 agent 共用：
 
-我沒有在 Claude Code 以外的 agent 測試過。
+```bash
+git clone https://github.com/JeffSie180/tender-compliance-pdf ~/src/tender-compliance-pdf
+mkdir -p ~/.agents/skills
+ln -s ~/src/tender-compliance-pdf/skills/tender-compliance-pdf ~/.agents/skills/tender-compliance-pdf
+```
+
+如果 agent 找不到符號連結，改用 `cp -R` 複製整個 `skills/tender-compliance-pdf` 資料夾。更新時在 `~/src/tender-compliance-pdf` 執行 `git pull`，用複製的要重新複製。
+
+| Agent | skill 位置 | 叫用方式 |
+|---|---|---|
+| Codex | `~/.agents/skills`（舊的 `$CODEX_HOME/skills` 也讀）、專案的 `.agents/skills` | 輸入 `$tender-compliance-pdf`，或用 `/skills` 選 |
+| OpenCode | `~/.config/opencode/skills`、`~/.agents/skills`、`~/.claude/skills`、專案的 `.opencode/skills` | 模型依 `description` 自動載入，或直接說明要用這個 skill |
+| OpenBot | `~/.agents/skills`（唯讀）、專案的 `.agents/skills` 與 `.claude/skills` | 聊天輸入 `$` 選 `home:tender-compliance-pdf`，或直接用自然語言 |
+
+OpenBot 是跑多個 agent 的桌面工作區。Codex、Grok、OpenCode、Cursor、Cline 自己讀 `~/.agents/skills`。Claude Code 由 OpenBot 以 plugin 提供。讀不了資料夾的 agent（例如自訂 ACP agent），OpenBot 會把 skill 清單放進指示，由模型決定用不用。
+
+使用前請注意：
+
+- **腳本路徑：** `SKILL.md` 的 `${CLAUDE_SKILL_DIR}` 只有 Claude Code 會自動替換。其他 agent 請告訴它「skill 資料夾就是 `SKILL.md` 所在的資料夾」。
+- **權限：** OpenBot 的 agent 預設以完整權限且不逐步確認的方式執行。這個 skill 會下載檔案、執行腳本、寫入檔案，請只在可信任的資料夾使用並先備份。
+- **隱私：** 開標規範會送到你所選 agent 的模型供應商。去識別化規則仍會生效，但不能阻止這一點。
+- **環境：** 需要 `uv`。`build.py` 的字型是 macOS 路徑，其他系統要改。Codex 的沙箱預設可能限制網路，請依需要開放。
+
+我只在 Claude Code 測試過。以上其他 agent 的資訊來自它們的官方文件與原始碼，第一次使用請先用假規範試跑。
 
 ## 疑難排解
 
