@@ -210,6 +210,29 @@ def test_same_item_cited_twice_on_one_page_has_one_box_and_both_highlights():
             assert any(page.get_textbox(r).strip() for r in page.search_for(phrase)), phrase
 
 
+def test_all_pages_same_width_even_when_source_pages_differ_in_size():
+    with Case() as c:
+        spec = make_case(c.root)
+        doc = pymupdf.open()  # A.pdf 改成 2 倍大的海報頁，字也放大 2 倍
+        for lines in DOCS["A"]:
+            page = doc.new_page(width=1224, height=1584)
+            for n, line in enumerate([lines] if isinstance(lines, str) else lines):
+                page.insert_text((100, 200 + 32 * n), line, fontsize=22)
+        doc.save(c.root / "A.pdf")
+        r, pdf_path = run(c.root, spec)
+        assert r.returncode == 0, r.stderr + r.stdout
+        pdf = pymupdf.open(pdf_path)
+        assert {round(p.rect.width) for p in list(pdf)[1:]} == {612}  # 第 1 頁是對照表（A4）
+        ev = evidence_pages(pdf)
+        page_no, _ = ev[("A DS", 2)]
+        page = pdf[page_no - 1]
+        fills = [d["rect"] for d in page.get_drawings() if d.get("fill") and all(abs(a - b) < 0.01 for a, b in zip(d["fill"], YELLOW))]
+        assert fills, "黃底標注不見了"
+        words = page.get_text("words")
+        for f in fills:  # 標注框要落在被標注的文字上
+            assert any(abs(w[0] - f.x0) < 3 and abs(w[1] - f.y0) < 6 for w in words), f
+
+
 def test_source_documents_are_not_modified():
     with Case() as c:
         make_case(c.root)

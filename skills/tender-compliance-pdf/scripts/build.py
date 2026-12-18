@@ -16,6 +16,7 @@ _spec.loader.exec_module(pii_check)
 FONT = Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf")
 BAND = 46  # 每頁上方標籤列高度
 RED, YELLOW = (0.85, 0, 0), (1, 0.93, 0.2)
+PAGE_W = 612  # 佐證頁統一寬度（pt）
 STATUS_CLASS = {"符合": "ok", "部分佐證": "pt", "不符": "ng"}
 CSS = """
 @font-face {font-family: cjk; src: url("Arial Unicode.ttf");}
@@ -169,7 +170,8 @@ def add_evidence(out, spec, src, key, marks, texts):
     """頂端每個對應項次一個紅框（框內是規範原文），紅線連到原文的黃底標注。"""
     doc, n = key
     page = src[doc][n - 1]
-    w, h = page.rect.width, page.rect.height
+    s = PAGE_W / page.rect.width  # 各文件頁面大小不一（海報、橫向），一律縮放成同寬，紅框與標注大小才一致
+    w, h = PAGE_W, page.rect.height * s
     font = pymupdf.Font(fontfile=str(FONT))
     k = len(marks)
     right = w - 14 - 6 * k  # 右側留給連線
@@ -195,15 +197,15 @@ def add_evidence(out, spec, src, key, marks, texts):
         first = None
         for needle in needles:
             for hit in find(page, needle):
-                hit += (0, band, 0, band)
+                hit = pymupdf.Rect(hit.x0 * s, hit.y0 * s + band, hit.x1 * s, hit.y1 * s + band)
                 new.draw_rect(hit, color=RED, fill=YELLOW, width=0.6, fill_opacity=0.35)
                 text(3, hit.y1 - 1, f"[{no}]", 8, RED)
                 first = first or hit
         if first:  # 上方的框用較右的垂直線，連線才不會穿過下方的框
             vx, my, hy = w - 8 - 4 * i, y + bh / 2, (first.y0 + first.y1) / 2
             # 同一行在標注右側還有文字時，線停在最右側文字之後，加箭頭，避免壓到字
-            blockers = [b for b in page.get_text("words") if b[1] + band < hy < b[3] + band and b[2] > first.x1 + 0.5]
-            end = max([b[2] for b in blockers] + [first.x1 - 3]) + 3
+            blockers = [b for b in page.get_text("words") if b[1] * s + band < hy < b[3] * s + band and b[2] * s > first.x1 + 0.5]
+            end = max([b[2] * s for b in blockers] + [first.x1 - 3]) + 3
             new.draw_polyline([(right, my), (vx, my), (vx, hy), (end, hy)], color=RED, width=0.8)
             if blockers:
                 new.draw_polyline([(end + 5, hy - 2.5), (end, hy), (end + 5, hy + 2.5)], color=RED, width=0.8)
