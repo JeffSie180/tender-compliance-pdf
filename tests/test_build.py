@@ -2,7 +2,7 @@
 用合成的原廠文件，不需要任何案件資料。
 執行：uv run -q --with pymupdf python -I tests/test_build.py
 需要支援中文的字型（build.py 的 find_font()）；沒有時整組略過。"""
-import importlib.util, json, re, subprocess, sys, tempfile
+import importlib.util, json, re, subprocess, sys, tempfile, unicodedata
 from pathlib import Path
 import pymupdf
 
@@ -53,7 +53,13 @@ def run(root, spec_path, *flags, out="out.pdf"):
 
 
 def norm(s):
-    return re.sub(r"\s+", "", s)
+    """去空白並做 NFKC。Linux 的 Noto CJK 字型抽出文字時，部分漢字會變成相容字（如 U+F900 區），NFKC 把它們還原。"""
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", s))
+
+
+def loose(s):
+    """頁碼比對用。Noto CJK 的部分阿拉伯數字抽出時變成私用區字元（畫面上正常），所以數字也接受私用區字元。"""
+    return re.sub(r"\d", lambda m: "[0-9\ue000-\uf8ff]", re.escape(s))
 
 
 def evidence_pages(pdf):
@@ -69,7 +75,7 @@ def evidence_pages(pdf):
 class Case:
     """每個測試用獨立的暫存資料夾。"""
     def __enter__(self):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # Windows 上還開著的 PDF 會讓刪除失敗
         self.root = Path(self.tmp.name)
         return self
 
@@ -142,7 +148,7 @@ def test_cover_table_page_numbers_point_to_the_right_pages():
         lines = [norm(l) for i in range(n_cover) for l in pdf[i].get_text().split("\n")]
         for item in SPEC_ITEMS:
             want = "；".join(f"p.{ev[(f'{r['doc']} DS', r['page'])][0]}" for r in item["refs"])
-            assert any(want in l for l in lines), (item["no"], want)
+            assert any(re.search(loose(norm(want)), l) for l in lines), (item["no"], want, lines[:12])
 
 
 def test_evidence_page_shows_source_content_and_spec_text():
