@@ -1,4 +1,4 @@
-"""規範達標文件 PDF：封面對照表 + 原廠文件引用頁（螢光標注 + 規範項次標籤）。
+"""規範達標文件 PDF：封面對照表 + 原廠文件佐證頁（螢光標注 + 規範項次標籤）。
 用法: uv run --with pymupdf python -I build.py <spec.json> <輸出.pdf> [--deny 詞1,詞2] [--allow-pii] [--external]
 版本：預設為精簡版（精簡對照表、各文件封面、紅框佐證頁；對照表只有項次、規範內容、頁碼）。--external 為對外版：不附對照表與封面，只有紅框佐證頁。
 隱私：產生前會檢查 title、basis、各項 text 與 note、輸出檔名是否含個資，有就中止。--deny 傳入必須不出現的詞（例如機關或廠商名稱，不要寫進檔案）。
@@ -12,14 +12,43 @@ _spec = importlib.util.spec_from_file_location("pii_check", Path(__file__).with_
 pii_check = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pii_check)
 
-# shortcut: 只支援 macOS 內建字型，要在其他系統執行時再改路徑
-FONT = Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf")
+FONT_CANDIDATES = [  # 依序找第一個存在的字型。要用別的字型時設環境變數 TENDER_FONT
+    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",  # macOS
+    "/Library/Fonts/Arial Unicode.ttf",
+    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    "C:/Windows/Fonts/msjh.ttc",  # Windows：微軟正黑體
+    "C:/Windows/Fonts/msjh.ttf",
+    "C:/Windows/Fonts/mingliu.ttc",
+    "C:/Windows/Fonts/kaiu.ttf",
+    "C:/Windows/Fonts/msyh.ttc",
+    "C:/Windows/Fonts/simsun.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",  # Linux
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/wenquanyi/wqy-zenhei/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+]
+
+
+def find_font(env=None, candidates=None):
+    """回傳第一個存在的 CJK 字型路徑，找不到回傳 None。"""
+    import os
+    env = os.environ if env is None else env
+    paths = ([env["TENDER_FONT"]] if env.get("TENDER_FONT") else []) + list(candidates or FONT_CANDIDATES)
+    return next((Path(p) for p in paths if Path(p).is_file()), None)
+
+
+FONT = find_font()
+NO_FONT_MSG = ("找不到支援中文的字型。macOS 與 Windows 通常內建。Linux 請安裝 fonts-noto-cjk（apt install fonts-noto-cjk），"
+               "或把字型檔路徑設進環境變數 TENDER_FONT。")
 BAND = 46  # 每頁上方標籤列高度
 RED, YELLOW = (0.85, 0, 0), (1, 0.93, 0.2)
 PAGE_W = 612  # 佐證頁統一寬度（pt）
 STATUS_CLASS = {"符合": "ok", "部分佐證": "pt", "不符": "ng"}
 CSS = """
-@font-face {font-family: cjk; src: url("Arial Unicode.ttf");}
 * {font-family: cjk; font-size: 9pt;}
 h1 {font-size: 17pt; margin: 0 0 4pt 0;} h2 {font-size: 11.5pt; margin: 10pt 0 4pt 0;}
 table {border-collapse: collapse; width: 100%;} td, th {border: 0.5pt solid #888; padding: 3pt; vertical-align: top;}
@@ -141,7 +170,10 @@ def render_cover(spec, where):
     body = f"""<h1>{e(spec['title'])}</h1>
 <h2>規範對照表</h2>
 <table><tr><th>項次</th><th>規範內容</th><th>頁碼</th></tr>{rows}</table>"""
-    story = pymupdf.Story(html=body, user_css=CSS, archive=pymupdf.Archive(str(FONT.parent)))
+    archive = pymupdf.Archive()
+    archive.add(FONT.read_bytes(), "cjkfont" + FONT.suffix.lower())  # 只放這一個字型檔，不掃整個字型資料夾
+    face = '@font-face {font-family: cjk; src: url("cjkfont%s");}\n' % FONT.suffix.lower()
+    story = pymupdf.Story(html=body, user_css=face + CSS, archive=archive)
     buf = io.BytesIO()
     writer = pymupdf.DocumentWriter(buf)
     a4, more = pymupdf.paper_rect("a4"), 1
@@ -232,6 +264,8 @@ def pii_errors(spec, out_path, deny):
 
 
 def main(spec_path, out_path, *flags):
+    if FONT is None:
+        sys.exit(NO_FONT_MSG)
     deny = flags[flags.index("--deny") + 1].split(",") if "--deny" in flags else []
     spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
     if "--allow-pii" not in flags and (errs := pii_errors(spec, out_path, deny)):
@@ -285,8 +319,10 @@ def main(spec_path, out_path, *flags):
     shared = sum(len(v) > 1 for v in marks.values())
     out.subset_fonts()  # 不做子集化時檔案會大十幾倍
     out.save(out_path, garbage=4, deflate=True)
-    print(f"OK {out_path}: {out.page_count} 頁（對照表 {n_cover} 頁，引用頁 {len(order)} 頁，其中 {shared} 頁被多項共用）")
+    print(f"OK {out_path}: {out.page_count} 頁（對照表 {n_cover} 頁，佐證頁 {len(order)} 頁，其中 {shared} 頁被多項共用）")
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):  # Windows 主控台預設不是 UTF-8，中文訊息會出錯
+        stream.reconfigure(encoding="utf-8", errors="replace")
     main(*sys.argv[1:])

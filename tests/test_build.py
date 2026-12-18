@@ -1,13 +1,16 @@
 """build.py 輸出的測試：正確性（標注、頁碼、順序、版本內容）與完整性（每項、每頁、每份文件都在）。
 用合成的原廠文件，不需要任何案件資料。
 執行：uv run -q --with pymupdf python -I tests/test_build.py
-需要 macOS 字型（build.py 的 FONT）；沒有時整組略過。"""
-import json, re, subprocess, sys, tempfile
+需要支援中文的字型（build.py 的 find_font()）；沒有時整組略過。"""
+import importlib.util, json, re, subprocess, sys, tempfile
 from pathlib import Path
 import pymupdf
 
 SCRIPT = Path(__file__).resolve().parent.parent / "skills/tender-compliance-pdf/scripts/build.py"
-FONT = Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf")
+_spec = importlib.util.spec_from_file_location("build_mod", SCRIPT)
+build_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(build_mod)
+FONT = build_mod.FONT
 YELLOW = (1, 0.93, 0.2)
 
 # (文件, 頁) -> 該頁的每一行。第 2 頁的第二行刻意跨行，驗證跨行標注。
@@ -102,7 +105,7 @@ def test_internal_has_cover_table_and_vendor_covers():
         pdf = build(c.root)
         assert pdf.get_toc()[0][1] == "規範對照表"
         assert {t[1] for t in pdf.get_toc() if t[1].endswith("封面")} == {"A DS 封面", "B DS 封面"}  # 每份文件一張封面
-        assert pdf.page_count == pdf.get_toc()[1][2] - 1 + 2 + 4  # 對照表 + 2 封面 + 4 引用頁
+        assert pdf.page_count == pdf.get_toc()[1][2] - 1 + 2 + 4  # 對照表 + 2 封面 + 4 佐證頁
 
 
 def test_cover_table_lists_every_item_with_only_item_text_and_pages():
@@ -234,10 +237,7 @@ def test_all_pages_same_width_even_when_source_pages_differ_in_size():
 
 
 def test_red_box_wrap_keeps_english_words_whole_and_punctuation_off_line_start():
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("build_mod", SCRIPT)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
+    mod = build_mod
     font = pymupdf.Font(fontfile=str(mod.FONT))
     text = "能以Email 回報原廠與管理人員，且提供GUI/Web based 圖形介面，並保留資料。"
     for width in range(60, 200, 7):  # 各種寬度都不能拆字或讓標點開頭
@@ -293,9 +293,29 @@ def test_pii_in_output_filename_is_blocked():
         assert r.returncode != 0 and "隱私" in r.stderr + r.stdout
 
 
+def test_find_font_order_and_override():
+    with tempfile.TemporaryDirectory() as tmp:
+        a, b = Path(tmp) / "a.ttf", Path(tmp) / "b.ttf"
+        a.write_bytes(b"x")
+        b.write_bytes(b"x")
+        assert build_mod.find_font({}, [str(Path(tmp) / "none.ttf"), str(a), str(b)]) == a  # 依序取第一個存在的
+        assert build_mod.find_font({"TENDER_FONT": str(b)}, [str(a)]) == b  # 環境變數優先
+        assert build_mod.find_font({"TENDER_FONT": str(Path(tmp) / "none.ttf")}, [str(a)]) == a  # 指定的不存在就退回清單
+        assert build_mod.find_font({}, [str(Path(tmp) / "none.ttf")]) is None
+
+
+def test_font_names_with_spaces_and_collections_work():
+    """字型檔名含空格（如 Arial Unicode.ttf）或是 .ttc 時，對照表仍能顯示中文。"""
+    assert FONT is not None
+    with Case() as c:
+        r, pdf = run(c.root, make_case(c.root))
+        assert r.returncode == 0, r.stderr
+        assert "規範對照表" in pymupdf.open(pdf)[0].get_text()
+
+
 if __name__ == "__main__":
-    if not FONT.exists():
-        print("SKIP 找不到字型", FONT)
+    if FONT is None:
+        print("SKIP 找不到字型")
         sys.exit(0)
     failed = 0
     for name, fn in [(k, v) for k, v in globals().items() if k.startswith("test_")]:

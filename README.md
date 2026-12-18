@@ -2,7 +2,7 @@
 
 這個 skill 幫使用者做開標規範的達標文件。它讀開標規範。它逐項找原廠文件，在原文標出對應的規範項次。最後它產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**3.0.9**。變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**3.1.0**。變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 給 AI Agent：安裝步驟
 
@@ -30,7 +30,15 @@
 
    如果 agent 不讀 `~/.agents/skills`，改放到它自己的 skill 資料夾。Codex 讀 `~/.agents/skills`。OpenCode 另外讀 `~/.config/opencode/skills`。Antigravity CLI 讀 `~/.agents/skills`，也讀 `~/.gemini/config/skills`。符號連結無效時，改用 `cp -R` 複製整個 `skills/tender-compliance-pdf` 資料夾。
 
-3. 確認安裝成功。執行 `ls ~/.agents/skills/tender-compliance-pdf/SKILL.md`。Claude Code 改用 `claude plugin list`。Antigravity CLI 要先輸入 `/skills reload`，不必重新啟動。
+   **Windows（PowerShell）：** 用 junction 取代 `ln -s`，不需要系統管理員權限。
+
+   ```powershell
+   git clone https://github.com/JeffSie180/tender-compliance-pdf "$HOME\src\tender-compliance-pdf"
+   New-Item -ItemType Directory -Force "$HOME\.agents\skills"
+   New-Item -ItemType Junction -Path "$HOME\.agents\skills\tender-compliance-pdf" -Target "$HOME\src\tender-compliance-pdf\skills\tender-compliance-pdf"
+   ```
+
+3. 確認安裝成功。檢查 `~/.agents/skills/tender-compliance-pdf/SKILL.md` 存在（Windows 用 `dir`）。Claude Code 改用 `claude plugin list`。Antigravity CLI 要先輸入 `/skills reload`，不必重新啟動。
 4. 使用前先讀 `SKILL.md`。第一章是隱私規則，必須遵守。
 5. `SKILL.md` 裡的 `${CLAUDE_SKILL_DIR}` 是 `SKILL.md` 所在的資料夾。只有 Claude Code 會自動替換它。
 6. 不要把案件資料、原廠 PDF 或規範原檔放進這個 repo。不要 force push。
@@ -77,7 +85,9 @@ PDF 不含判斷結果、說明、依據和文件版本。這些只記在 `spec.
 
 ## 需求
 
-- macOS。字型使用 `/System/Library/Fonts/Supplemental/Arial Unicode.ttf`。.docx 和 .doc 的轉換使用 `textutil`。
+- macOS、Windows 或 Linux。
+- 支援中文的字型。macOS 與 Windows 內建（Arial Unicode、微軟正黑體）。Linux 請安裝 `fonts-noto-cjk`。要用別的字型時，把檔案路徑設進環境變數 `TENDER_FONT`。
+- 規範檔用 .docx 或 .pdf。.doc 需要 macOS 的 `textutil` 或 LibreOffice，否則先用 Word 另存成 .docx。
 - [uv](https://docs.astral.sh/uv/)。執行時自動取得 PyMuPDF。
 - 可上網。
 - Claude Code 2.1.275 或更新版本（只在用 Claude Code 時需要）。
@@ -113,7 +123,9 @@ PDF 不含判斷結果、說明、依據和文件版本。這些只記在 `spec.
 | 回報「找不到」某個字串 | `highlight` 要和原文一字不差。用 `grep_pdf.py --page N` 印出該頁，再複製原文。 |
 | 回報頁碼超出 | `page` 是 PDF 實際頁序，不是頁尾印的頁碼。 |
 | 官網下載失敗 | 請 agent 改用公開鏡像。或由使用者自行下載，放進 `原廠文件/`。 |
-| 中文顯示成方塊 | 確認 `scripts/build.py` 第 9 行 `FONT` 的檔案存在。非 macOS 要改路徑。 |
+| 回報「找不到支援中文的字型」 | Linux 執行 `sudo apt install fonts-noto-cjk`。也可以把字型檔路徑設進環境變數 `TENDER_FONT`。 |
+| 中文顯示成方塊 | 設定 `TENDER_FONT`，指向含繁體中文的字型檔（.ttf 或 .ttc）。 |
+| 中文訊息變成亂碼（Windows） | 腳本已固定輸出 UTF-8。亂碼來自終端機，請改用 Windows Terminal。 |
 | 更新後沒有變化 | 重新啟動 Claude Code，用 `/plugin` 檢查版本。 |
 
 ## 限制
@@ -121,6 +133,7 @@ PDF 不含判斷結果、說明、依據和文件版本。這些只記在 `spec.
 - agent 依原文判斷「符合」。腳本只確認標注的字串存在。腳本不確認字串的意思。投標前，使用者要人工核對每一項。
 - 官網若擋自動下載，agent 不會偽裝或繞過。文件來源與版本只記在 `spec.json`。請使用者另外保存。
 - 原廠文件的著作權屬於各原廠。本 repo 不含任何原廠文件。
+- 腳本與測試在 macOS 實測。Windows 與 Linux 由 GitHub Actions 的測試驗證，沒有人工在這兩個系統上完整跑過一次。
 - 我只在 Claude Code 測試過。Codex、OpenCode、OpenBot、Antigravity CLI 的資訊來自它們的官方文件。第一次使用，請先用假規範試跑。OpenBot 的 agent 預設以完整權限執行，且不逐步確認。請只在可信任的資料夾使用。
 
 ## 授權

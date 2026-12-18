@@ -3,6 +3,9 @@
 import sys
 import pymupdf
 
+for stream in (sys.stdout, sys.stderr):  # Windows 主控台預設不是 UTF-8
+    stream.reconfigure(encoding="utf-8", errors="replace")
+
 doc, args = pymupdf.open(sys.argv[1]), sys.argv[2:]
 if args[:1] == ["--page"]:
     print(doc[int(args[1]) - 1].get_text())

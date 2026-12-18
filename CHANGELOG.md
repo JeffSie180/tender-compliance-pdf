@@ -6,6 +6,23 @@
 - 次版本：新增功能或版面變更，舊的 `spec.json` 仍可使用。
 - 修正版本：只修正錯誤或文件。
 
+## 3.1.0（2026-12-18）
+
+### 新增
+- 支援 Windows 與 Linux（原本只有 macOS）。
+- `build.py` 自動找支援中文的字型：macOS（Arial Unicode）、Windows（微軟正黑體等）、Linux（Noto CJK、文泉驛）。找不到時顯示安裝方式。可用環境變數 `TENDER_FONT` 指定字型檔，也支援 `.ttc`。
+- 新增 `scripts/doc2txt.py`：讀 .docx、.pdf、.txt、.md，取代只有 macOS 才有的 `textutil`。.doc 仍需 `textutil` 或 LibreOffice。拒絕含 DTD 的 .docx。
+- 三支腳本的輸出固定為 UTF-8，避免 Windows 主控台的中文亂碼。
+
+### 變更
+- 封面字型改從記憶體載入單一字型檔，不再掃描整個字型資料夾。
+- SKILL.md 不再使用 `file` 指令。
+- 腳本結尾訊息的「引用頁」改為「佐證頁」。
+
+### 測試
+- 新增 `tests/test_doc2txt.py` 與字型尋找測試。
+- CI 新增 Linux（安裝 fonts-noto-cjk）與 Windows 的 `test_build`，以及三系統的 `test_doc2txt`。原有的 `test_find`、`test_build` 名稱不變。
+
 ## 3.0.9（2026-12-18）
 
 ### 文件

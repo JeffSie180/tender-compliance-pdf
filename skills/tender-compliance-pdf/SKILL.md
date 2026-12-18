@@ -33,7 +33,7 @@ description: 依開標規範（.docx、.doc、.pdf）逐項尋找並下載原廠
 
 ## 1. 讀規範
 
-讀 .doc 與 .docx：`textutil -convert txt -stdout <檔案>`（macOS）。讀 PDF：`${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf> --page N`。
+讀規範：`uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/doc2txt.py <檔案>`。支援 .docx、.pdf、.txt、.md，在 macOS、Windows、Linux 都能用。.doc 需要 macOS 的 textutil 或 LibreOffice。兩者都沒有時，請使用者用 Word 另存成 .docx。
 
 - 每條可驗收的要求編一個項次。「儲存設備」這類標題不編。自動編號在轉文字時會消失，原文若有編號就沿用。
 - 規範文字照抄，不改寫。唯一例外：遮蔽個資（見上方隱私規則）。
@@ -51,7 +51,7 @@ description: 依開標規範（.docx、.doc、.pdf）逐項尋找並下載原廠
 - 官網若擋自動存取，不要偽裝 header，也不要用其他方式繞過。
 - 改找公開鏡像（經銷商、OEM）上的原廠原版 PDF，或請使用者自行下載。
 - 經銷商自己寫的商品頁不是原廠文件，不能當佐證。
-- 存到 `原廠文件/`。下載後用 `file` 確認是 PDF，再看首頁與頁尾，記下文件編號、版本、日期和取得來源。搜尋結果的摘要不能代替讀原文。
+- 存到 `原廠文件/`。下載後用 `grep_pdf.py <pdf> --page 1` 確認讀得出文字，確定它是 PDF，再看首頁與頁尾，記下文件編號、版本、日期和取得來源。搜尋結果的摘要不能代替讀原文。
 
 ## 3. 逐項查證
 
@@ -140,7 +140,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠�
 使用者要求修改時，到維護者的 repo 工作目錄操作：
 
 1. 先 `git pull --ff-only`。
-2. 修改後確認腳本可執行，並執行 `uv run -q --with pymupdf python -I tests/test_find.py` 與 `tests/test_build.py`，全部通過才繼續。
+2. 修改後確認腳本可執行，並用同樣的 `uv run -q --with pymupdf python -I` 指令執行 `tests/test_find.py`、`tests/test_doc2txt.py`、`tests/test_build.py`，全部通過才繼續。
 3. 遞增 `.claude-plugin/plugin.json` 的 `version`，並在 `CHANGELOG.md` 新增一節。不遞增 `version`，使用者不會收到更新。
 4. commit 並 `git push`。
 
