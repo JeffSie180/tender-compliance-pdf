@@ -2,7 +2,7 @@
 
 這個 skill 幫你做開標規範的達標文件。它讀開標規範，逐項找原廠文件，在原文標出對應的規範項次，最後產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**3.0.6**。變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**3.0.7**。變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 給 AI Agent：安裝步驟
 
