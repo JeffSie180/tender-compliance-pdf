@@ -1,8 +1,8 @@
 """build.py 輸出的測試：正確性（標注、頁碼、順序、版本內容）與完整性（每項、每頁、每份文件都在）。
 用合成的原廠文件，不需要任何案件資料。
-執行：uv run -q --with pymupdf python -I tests/test_build.py
+執行：uv run -q --with pymupdf --with fonttools python -I tests/test_build.py
 需要支援中文的字型（build.py 的 find_font()）；沒有時整組略過。"""
-import importlib.util, json, re, subprocess, sys, tempfile, unicodedata
+import importlib.util, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 import pymupdf
 
@@ -47,19 +47,13 @@ def make_case(root, items=None):
     return path
 
 
-def run(root, spec_path, *flags, out="out.pdf"):
-    r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(spec_path), str(root / out), *flags], capture_output=True, text=True, encoding="utf-8")
+def run(root, spec_path, *flags, out="out.pdf", env=None):
+    r = subprocess.run([sys.executable, "-I", str(SCRIPT), str(spec_path), str(root / out), *flags], capture_output=True, text=True, encoding="utf-8", env={**os.environ, **(env or {})})
     return r, root / out
 
 
 def norm(s):
-    """去空白並做 NFKC。Linux 的 Noto CJK 字型抽出文字時，部分漢字會變成相容字（如 U+F900 區），NFKC 把它們還原。"""
-    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", s))
-
-
-def loose(s):
-    """頁碼比對用。Noto CJK 的部分阿拉伯數字抽出時變成私用區字元（畫面上正常），所以數字也接受私用區字元。"""
-    return re.sub(r"\d", lambda m: "[0-9\ue000-\uf8ff]", re.escape(s))
+    return re.sub(r"\s+", "", s)
 
 
 def evidence_pages(pdf):
@@ -124,7 +118,7 @@ def test_cover_table_lists_every_item_with_only_item_text_and_pages():
             assert norm(item["text"]) in text, f"缺項 {item['no']}: 實際文字 {text[:400]!r}"
             assert norm(item["note"]) not in text, "不應出現說明"
             for ref in item["refs"]:
-                assert re.search(loose(f"p.{ev[(f'{ref['doc']} DS', ref['page'])][0]}"), text), (item["no"], text[:300])
+                assert f"p.{ev[(f'{ref['doc']} DS', ref['page'])][0]}" in text, (item["no"], text[:300])
         assert "符合" not in text and "不符" not in text and "依據" not in text and "結果" not in text
         assert "頁碼" in text and "規範對照表" in text
         assert "原文" not in text and "本檔第" not in text and "→" not in text
@@ -148,7 +142,7 @@ def test_cover_table_page_numbers_point_to_the_right_pages():
         lines = [norm(l) for i in range(n_cover) for l in pdf[i].get_text().split("\n")]
         for item in SPEC_ITEMS:
             want = "；".join(f"p.{ev[(f'{r['doc']} DS', r['page'])][0]}" for r in item["refs"])
-            assert any(re.search(loose(norm(want)), l) for l in lines), (item["no"], want, lines[:12])
+            assert any(want in l for l in lines), (item["no"], want, lines[:12])
 
 
 def test_evidence_page_shows_source_content_and_spec_text():
@@ -297,6 +291,63 @@ def test_pii_in_output_filename_is_blocked():
     with Case() as c:
         r, _ = run(c.root, make_case(c.root), out="王小明_0912345678.pdf")
         assert r.returncode != 0 and "隱私" in r.stderr + r.stdout
+
+
+def has_fonttools():
+    try:
+        import fontTools  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def all_text(pdf):
+    return norm("".join(p.get_text() for p in pdf))
+
+
+def test_extracted_text_equals_source_text_exactly():
+    """PDF 抽出的文字要和 spec 的原文完全相同，不可出現相容字或私用區字元（Linux 的 Noto CJK 曾發生）。
+    這個保證靠 fontTools 把字型縮成只含用到的字元，所以沒有 fontTools 時略過。"""
+    if not has_fonttools():
+        return
+    with Case() as c:
+        pdf = build(c.root)
+        text = all_text(pdf)
+        for item in SPEC_ITEMS:
+            assert norm(item["text"]) in text, f"項 {item['no']} 抽出的文字與原文不同"
+        odd = sorted({f"U+{ord(ch):04X}" for ch in text if 0xE000 <= ord(ch) <= 0xF8FF or 0xF900 <= ord(ch) <= 0xFAFF or 0x2F00 <= ord(ch) <= 0x2FDF})
+        assert not odd, f"出現相容字或私用區字元 {odd}"
+
+
+def test_subset_font_renders_like_full_font():
+    """子集字型不能少字：兩種字型的畫面墨水量要接近。"""
+    if not has_fonttools():
+        return
+    with Case() as c:
+        sub = build(c.root)
+        r, pdf = run(c.root, make_case(c.root), out="full.pdf", env={"TENDER_NO_SUBSET": "1"})
+        assert r.returncode == 0, r.stderr
+        full = pymupdf.open("pdf", Path(pdf).read_bytes())
+        assert sub.page_count == full.page_count
+        for i in range(sub.page_count):
+            ink = [sum(1 for v in d[i].get_pixmap(dpi=50, colorspace=pymupdf.csGRAY).samples if v < 200) for d in (sub, full)]
+            assert ink[0] > 0 and abs(ink[0] - ink[1]) <= 0.05 * ink[1], (i + 1, ink)
+
+
+def test_build_still_works_without_subsetting():
+    with Case() as c:
+        r, pdf = run(c.root, make_case(c.root), env={"TENDER_NO_SUBSET": "1"})
+        assert r.returncode == 0, r.stderr
+        assert "規範對照表" in pymupdf.open("pdf", Path(pdf).read_bytes())[0].get_text()
+
+
+def test_subset_keeps_only_needed_characters_and_picks_traditional_face():
+    spec = {"title": "標題ABC", "items": [{"text": "高度為 2U"}]}
+    chars = build_mod.needed_chars(spec)
+    assert all(ch in chars for ch in "標題高度為2U ABC") and "龜" not in chars
+    assert build_mod.pick_face(["Noto Sans CJK JP", "Noto Sans CJK KR", "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK HK"]) == 3
+    assert build_mod.pick_face(["Microsoft JhengHei", "Microsoft JhengHei UI"]) == 0
+    assert build_mod.pick_face([None, "Arial"]) == 0
 
 
 def test_find_font_order_and_override():

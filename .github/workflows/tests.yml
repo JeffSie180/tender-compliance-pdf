@@ -21,7 +21,7 @@ jobs:
       - name: Install PyMuPDF
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install --quiet pymupdf
+          .venv/bin/pip install --quiet pymupdf fonttools
 
       - name: test_find
         run: .venv/bin/python -I tests/test_find.py
@@ -37,7 +37,7 @@ jobs:
       - name: Install PyMuPDF
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install --quiet pymupdf
+          .venv/bin/pip install --quiet pymupdf fonttools
 
       - name: test_build
         # shell: bash 會啟用 pipefail。否則 `| tee` 會吃掉測試的失敗狀態，測試失敗時這個步驟仍顯示成功
@@ -83,7 +83,7 @@ jobs:
       - name: Install PyMuPDF
         run: |
           python3 -m venv .venv
-          .venv/bin/pip install --quiet pymupdf
+          .venv/bin/pip install --quiet pymupdf fonttools
 
       - name: test_build
         shell: bash
@@ -105,7 +105,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install PyMuPDF
-        run: python -m pip install --quiet pymupdf
+        run: python -m pip install --quiet pymupdf fonttools
 
       - name: test_build
         shell: bash

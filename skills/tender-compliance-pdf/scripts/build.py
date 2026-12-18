@@ -3,7 +3,7 @@
 版本：預設為精簡版（精簡對照表、各文件封面、紅框佐證頁；對照表只有項次、規範內容、頁碼）。--external 為對外版：不附對照表與封面，只有紅框佐證頁。
 隱私：產生前會檢查 title、basis、各項 text 與 note、輸出檔名是否含個資，有就中止。--deny 傳入必須不出現的詞（例如機關或廠商名稱，不要寫進檔案）。
 spec.json 格式見 SKILL.md；docs[].file 相對於 spec.json 所在目錄。"""
-import html, re, importlib.util, io, json, sys
+import atexit, html, os, re, importlib.util, io, json, shutil, sys, tempfile
 from pathlib import Path
 import pymupdf
 
@@ -44,6 +44,66 @@ def find_font(env=None, candidates=None):
 FONT = find_font()
 NO_FONT_MSG = ("找不到支援中文的字型。macOS 與 Windows 通常內建。Linux 請安裝 fonts-noto-cjk（apt install fonts-noto-cjk），"
                "或把字型檔路徑設進環境變數 TENDER_FONT。")
+FONT_USE = FONT  # 實際用來排版與嵌入的字型。有 fontTools 時是只含用到字元的子集，見 use_subset_font()
+
+
+def pick_face(names):
+    """.ttc 內有多個字面時，選繁體中文的那個（Noto CJK 的順序是 JP、KR、SC、TC、HK，第 0 個是日文字形）。"""
+    return next((i for i, n in enumerate(names) if re.search(r"\bTC\b|Traditional|JhengHei|MingLiU|PMingLiU", n or "")), 0)
+
+
+def needed_chars(spec):
+    """PDF 會用到的所有字元：spec.json 的文字、本檔裡的介面文字、ASCII 可印字元。"""
+    chars = set(json.dumps(spec, ensure_ascii=False)) | set(Path(__file__).read_text(encoding="utf-8"))
+    chars |= {chr(c) for c in range(32, 127)}
+    return "".join(sorted(c for c in chars if c == " " or not c.isspace()))
+
+
+def subset_font(src, chars, out):
+    """把字型縮成只含 chars，存到 out。需要 fontTools。"""
+    from fontTools import subset
+    from fontTools.ttLib import TTCollection, TTFont
+    if src.suffix.lower() in (".ttc", ".otc"):
+        faces = TTCollection(str(src)).fonts
+        font = faces[pick_face([f["name"].getDebugName(4) for f in faces])]
+    else:
+        font = TTFont(str(src))
+    opts = subset.Options()
+    opts.layout_features = []  # 不留 GSUB 字形替換：Story 排版時它會把部分數字換成私用區字形
+    opts.name_IDs = []
+    opts.notdef_outline = True
+    opts.hinting = False
+    sub = subset.Subsetter(opts)
+    sub.populate(text=chars)
+    sub.subset(font)
+    font.save(str(out))
+
+
+def use_subset_font(spec):
+    """把 FONT_USE 換成只含用到字元的子集字型。
+
+    為什麼：MuPDF 用字型的反向 cmap 產生 ToUnicode，整個字型有多個 Unicode 對應同一字形時
+    （例如 Noto CJK 的「度」同時對應 U+5EA6 與相容字 U+FA01），PDF 抽出的文字就是錯的字元。
+    縮成只含用到字元後，每個字形只剩一個對應，抽出的文字就和原文一致。檔案也小很多。
+    沒有 fontTools 或設 TENDER_NO_SUBSET=1 時，退回使用完整字型。"""
+    global FONT_USE
+    if os.environ.get("TENDER_NO_SUBSET"):
+        return
+    try:
+        import fontTools  # noqa: F401
+    except ImportError:
+        print("提示：沒有安裝 fonttools，改用完整字型。Linux 的 Noto CJK 字型下，PDF 複製或搜尋文字時部分字元可能不同。"
+              "執行時加 --with fonttools 即可避免。", file=sys.stderr)
+        return
+    tmp = tempfile.mkdtemp(prefix="tender-font-")
+    atexit.register(shutil.rmtree, tmp, True)
+    out = Path(tmp) / "cjk-subset.ttf"
+    try:
+        subset_font(FONT, needed_chars(spec), out)
+    except Exception as e:  # noqa: BLE001  字型格式特殊時不要讓整個流程失敗
+        print(f"提示：字型子集化失敗（{e!r}），改用完整字型。", file=sys.stderr)
+        return
+    FONT_USE = out
 BAND = 46  # 每頁上方標籤列高度
 RED, YELLOW = (0.85, 0, 0), (1, 0.93, 0.2)
 PAGE_W = 612  # 佐證頁統一寬度（pt）
@@ -171,8 +231,8 @@ def render_cover(spec, where):
 <h2>規範對照表</h2>
 <table><tr><th>項次</th><th>規範內容</th><th>頁碼</th></tr>{rows}</table>"""
     archive = pymupdf.Archive()
-    archive.add(FONT.read_bytes(), "cjkfont" + FONT.suffix.lower())  # 只放這一個字型檔，不掃整個字型資料夾
-    face = '@font-face {font-family: cjk; src: url("cjkfont%s");}\n' % FONT.suffix.lower()
+    archive.add(FONT_USE.read_bytes(), "cjkfont" + FONT_USE.suffix.lower())  # 只放這一個字型檔，不掃整個字型資料夾
+    face = '@font-face {font-family: cjk; src: url("cjkfont%s");}\n' % FONT_USE.suffix.lower()
     story = pymupdf.Story(html=body, user_css=face + CSS, archive=archive)
     buf = io.BytesIO()
     writer = pymupdf.DocumentWriter(buf)
@@ -211,7 +271,7 @@ def add_evidence(out, spec, src, key, marks, texts):
     page = src[doc][n - 1]
     s = PAGE_W / page.rect.width  # 各文件頁面大小不一（海報、橫向），一律縮放成同寬，紅框與標注大小才一致
     w, h = PAGE_W, page.rect.height * s
-    font = pymupdf.Font(fontfile=str(FONT))
+    font = pymupdf.Font(fontfile=str(FONT_USE))
     k = len(marks)
     right = w - 14 - 6 * k  # 右側留給連線
     boxes = [wrap(font, f"{no}. {texts[no]}", 10, right - 14 - 10) for no, _ in marks]
@@ -221,7 +281,7 @@ def add_evidence(out, spec, src, key, marks, texts):
     new.show_pdf_page(pymupdf.Rect(0, band, w, h + band), src[doc], n - 1)
 
     def text(x, y, s, size, color):
-        new.insert_text((x, y), s, fontsize=size, color=color, fontname="cjk", fontfile=str(FONT))
+        new.insert_text((x, y), s, fontsize=size, color=color, fontname="cjk", fontfile=str(FONT_USE))
 
     new.draw_rect(pymupdf.Rect(0, 0, w, band), color=None, fill=(1, 0.97, 0.97))
     d = spec["docs"][doc]
@@ -277,6 +337,7 @@ def main(spec_path, out_path, *flags):
             page.remove_rotation()  # 否則旋轉頁的螢光框會偏移
     if errors := validate(spec, src):
         sys.exit("\n".join(errors))
+    use_subset_font(spec)
 
     external = "--external" in flags
     no_table = external

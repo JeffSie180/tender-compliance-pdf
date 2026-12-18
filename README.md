@@ -2,7 +2,7 @@
 
 這個 skill 幫使用者做開標規範的達標文件。它讀開標規範。它逐項找原廠文件，在原文標出對應的規範項次。最後它產生一份 PDF。不限品牌，不限產品類型。
 
-目前版本：**3.1.1**。變更見 [CHANGELOG.md](CHANGELOG.md)。
+目前版本：**3.1.2**。變更見 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 給 AI Agent：安裝步驟
 
@@ -88,7 +88,7 @@ PDF 不含判斷結果、說明、依據和文件版本。這些只記在 `spec.
 - macOS、Windows 或 Linux。
 - 支援中文的字型。macOS 與 Windows 內建（Arial Unicode、微軟正黑體）。Linux 請安裝 `fonts-noto-cjk`。要用別的字型時，把檔案路徑設進環境變數 `TENDER_FONT`。
 - 規範檔用 .docx 或 .pdf。.doc 需要 macOS 的 `textutil` 或 LibreOffice，否則先用 Word 另存成 .docx。
-- [uv](https://docs.astral.sh/uv/)。執行時自動取得 PyMuPDF。
+- [uv](https://docs.astral.sh/uv/)。執行時自動取得 PyMuPDF 和 fontTools。
 - 可上網。
 - Claude Code 2.1.275 或更新版本（只在用 Claude Code 時需要）。
 
@@ -134,7 +134,7 @@ PDF 不含判斷結果、說明、依據和文件版本。這些只記在 `spec.
 - 官網若擋自動下載，agent 不會偽裝或繞過。文件來源與版本只記在 `spec.json`。請使用者另外保存。
 - 原廠文件的著作權屬於各原廠。本 repo 不含任何原廠文件。
 - 腳本與測試在 macOS 實測。Windows 與 Linux 由 GitHub Actions 的測試驗證，沒有人工在這兩個系統上完整跑過一次。
-- 在 Linux 用 Noto CJK 字型時，畫面與列印正常，但從 PDF 複製或搜尋文字，部分漢字與頁碼數字可能不是原本的字元。
+- 沒有安裝 fontTools 時，腳本改用完整字型。這時在 Linux 的 Noto CJK 字型下，從 PDF 複製或搜尋文字，部分字元可能不是原本的字元。用 `uv run --with fonttools` 執行即可避免。
 - 我只在 Claude Code 測試過。Codex、OpenCode、OpenBot、Antigravity CLI 的資訊來自它們的官方文件。第一次使用，請先用假規範試跑。OpenBot 的 agent 預設以完整權限執行，且不逐步確認。請只在可信任的資料夾使用。
 
 ## 授權

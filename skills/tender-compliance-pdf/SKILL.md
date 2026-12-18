@@ -107,7 +107,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/grep_pdf.py <pdf>
 ## 5. 產生並檢查
 
 ```bash
-uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<通用案名>_達標文件.pdf" --deny "機關名,廠商名"
+uv run -q --with pymupdf --with fonttools python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠文件/spec.json "<通用案名>_達標文件.pdf" --deny "機關名,廠商名"
 ```
 
 只有兩種版本。預設是精簡版：對照表（項次、規範內容、頁碼）、各文件封面、紅框佐證頁。加 `--external` 是對外版：只有紅框佐證頁。結果、說明、文件版本不會印進 PDF，只存在 `spec.json`，要在回報中告訴使用者。使用者沒指定時，兩種都產生。
@@ -140,7 +140,7 @@ uv run -q --with pymupdf python -I ${CLAUDE_SKILL_DIR}/scripts/build.py 原廠�
 使用者要求修改時，到維護者的 repo 工作目錄操作：
 
 1. 先 `git pull --ff-only`。
-2. 修改後確認腳本可執行，並用同樣的 `uv run -q --with pymupdf python -I` 指令執行 `tests/test_find.py`、`tests/test_doc2txt.py`、`tests/test_build.py`，全部通過才繼續。
+2. 修改後確認腳本可執行，並用 `uv run -q --with pymupdf --with fonttools python -I` 執行 `tests/test_find.py`、`tests/test_doc2txt.py`、`tests/test_build.py`，全部通過才繼續。
 3. 遞增 `.claude-plugin/plugin.json` 的 `version`，並在 `CHANGELOG.md` 新增一節。不遞增 `version`，使用者不會收到更新。
 4. commit 並 `git push`。
 
