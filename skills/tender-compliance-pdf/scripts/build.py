@@ -139,7 +139,7 @@ def render_cover(spec, where, pages_only=False):
 
     if pages_only:  # 只留項次、規範內容、佐證頁（「文件簡稱 p.本檔頁碼」）：不含結果、說明、依據、原文頁碼、引用原廠文件
         def short_pages(item):
-            return "；".join(f"{e(docs[r['doc']]['short'])} p.{where[(r['doc'], r['page'])]}" for r in item["refs"])
+            return "；".join(f"p.{where[(r['doc'], r['page'])]}" for r in item["refs"])
         rows = "".join(f"<tr><td>{item['no']}</td><td>{e(item['text'])}</td><td>{short_pages(item)}</td></tr>" for item in spec["items"])
         head, intro = "<th>項次</th><th>規範內容</th><th>佐證頁</th>", ""
     else:
