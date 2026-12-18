@@ -241,7 +241,13 @@ def main(spec_path, out_path, *flags):
     marks = {} if external else {(k, 1): [] for k in src}  # 對外版不附原廠封面
     for item in sorted(spec["items"], key=lambda i: i["no"]):
         for ref in item["refs"]:
-            marks.setdefault((ref["doc"], ref["page"]), []).append((item["no"], ref["highlight"]))
+            lst = marks.setdefault((ref["doc"], ref["page"]), [])
+            for i, (no, hl) in enumerate(lst):  # 同一項在同一頁引用多次：合併 highlight，紅框只出現一次
+                if no == item["no"]:
+                    lst[i] = (no, hl + [h for h in ref["highlight"] if h not in hl])
+                    break
+            else:
+                lst.append((item["no"], list(ref["highlight"])))
     # 依項次排序：一頁被多項引用時，排在最小項次的位置，只出現一次
     docs_order = list(src)
     order = sorted(marks, key=lambda k: (min((no for no, _ in marks[k]), default=0), docs_order.index(k[0]), k[1]))

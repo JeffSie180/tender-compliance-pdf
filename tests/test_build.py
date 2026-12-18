@@ -197,6 +197,19 @@ def test_external_has_no_table_no_covers_and_no_notes():
         assert ext.page_count < build(c.root).page_count
 
 
+def test_same_item_cited_twice_on_one_page_has_one_box_and_both_highlights():
+    items = [{"no": 1, "text": "重複引用測試規範。", "status": "符合", "note": "",
+              "refs": [{"doc": "A", "page": 2, "highlight": ["Rack height is 2U"]},
+                       {"doc": "A", "page": 2, "highlight": ["800W hot plug redundant"]}]}]
+    with Case() as c:
+        pdf = build(c.root, items=items)
+        page = pdf[next(t[2] for t in pdf.get_toc() if t[1] == "項 1 · A DS p.2") - 1]
+        assert norm(page.get_text()).count(norm("重複引用測試規範。")) == 1, "同一項的紅框重複"
+        assert [t[1] for t in pdf.get_toc() if t[1].startswith("項")] == ["項 1 · A DS p.2"]
+        for phrase in ("Rack height is 2U", "800W hot plug redundant"):
+            assert any(page.get_textbox(r).strip() for r in page.search_for(phrase)), phrase
+
+
 def test_source_documents_are_not_modified():
     with Case() as c:
         make_case(c.root)
